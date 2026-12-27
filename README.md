@@ -21,7 +21,7 @@ Everything is outdoors and free. No build step and no server: plain ES modules, 
 
 ## Credits
 - Map: *Plano de Burgos*, Depósito de la Guerra, 1877. Bibliothèque nationale de France, public domain.
-- Photographs: Juan Laurent and others, public domain or no known restrictions, credited in the app. From Wikimedia Commons, the Rijksmuseum, the National Gallery of Art Library, Cornell University Library and AFCEC.
+- Pictures: Juan Laurent, Joaquim Morelló, Braun and Hogenberg, and others, public domain or no known restrictions, credited in the app. From Wikimedia Commons, the Rijksmuseum, the National Gallery of Art Library, Cornell University Library and AFCEC.
 - Positions and paths: © OpenStreetMap contributors, ODbL.
 - Cathedral: brickwright. Part shapes from the LDraw.org Parts Library, CC BY. LEGO is a trademark of the LEGO Group, which does not sponsor or endorse this.
 - three.js, MIT.
