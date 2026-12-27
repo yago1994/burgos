@@ -1,7 +1,7 @@
 // Camera feed + brick scene + phone orientation = the "echo" view.
 // Without a camera or motion sensors the same scene opens on a night backdrop and you drag to look.
-import { THREE } from './bricks.js';
-import { SIZE } from './scenes.js';
+import * as THREE from '../vendor/three.module.min.js';
+const SIZE = {};
 
 const zee = new THREE.Vector3(0, 0, 1), q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), q0 = new THREE.Quaternion(), eu = new THREE.Euler();
 
@@ -113,9 +113,7 @@ export class Stage {
 }
 export function stamp(c, caption, sub) {
   const x = c.getContext('2d'), W = c.width, H = c.height, b = Math.round(W * 0.13);
-  x.fillStyle = '#720e1f'; x.fillRect(0, H - b, W, b);
-  for (let i = 0; i < 9; i++) { x.fillStyle = '#8f1a2d'; x.beginPath(); x.roundRect(W * (i + 0.28) / 9, H - b - W * 0.012, W * 0.05, W * 0.014, 5); x.fill(); }
-  x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.font = `600 ${W * 0.052}px 'Grenze Gotisch', serif`; x.fillText(caption, W * 0.04, H - b * 0.62, W * 0.92);
-  x.font = `500 ${W * 0.026}px 'Alegreya Sans', sans-serif`; x.fillStyle = '#f3d9c4'; x.fillText(sub, W * 0.04, H - b * 0.22, W * 0.92);
-  return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88));
+  x.fillStyle = '#fffdf6'; x.fillRect(0, H - b, W, b); x.fillStyle = '#a3182b'; x.fillRect(0, H - b, W, 5); x.fillStyle = '#242326'; x.textBaseline = 'middle';
+  x.font = `400 ${W * 0.044}px 'Abril Fatface', serif`; x.fillText(caption, W * 0.04, H - b * 0.6, W * 0.92); x.font = `600 ${W * 0.026}px 'Source Sans 3', sans-serif`; x.fillText(sub, W * 0.04, H - b * 0.22, W * 0.92);
+  return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
 }

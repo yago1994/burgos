@@ -1,36 +1,27 @@
-# Destierro
+# The Burgos Survey
 
-A walking scavenger hunt through Burgos for phones, themed on the exile of El Cid. Nine secret stops, about two hours, nothing to pay.
+A walking history of Burgos in 27 stops and about 7 km, led by the army survey map of 1877. Open it on a phone:
+**https://yago1994.github.io/burgos/**
 
-**Play:** https://yago1994.github.io/burgos/
+- The old map carries your live position. The route follows real footpaths, in order.
+- Each stop has a year, a story to read or hear, details to find on the building, a note on how certain the story is, and its sources.
+- Old photographs can be explored detail by detail, or held up to the real place through the camera.
+- The Cathedral is a 3D brick model you can turn and move around, with its building history and a crowd at work.
 
-**Spoilers:** if you plan to play, don't open `js/story.js` or `js/scenes.js`.
-
-## How it works
-
-- The compass points to the next stop, not to north, and never says what it is.
-- On arrival a bell rings. You hear a story, then find a detail in the stone.
-- Raise the phone and a brick-built scene plays over the camera. Set it going and take the photo.
-- Each stop earns one piece of a sword, which is also the compass needle.
-
-English and Spanish. It works offline once it has loaded.
-
-## Running it
-
-Plain HTML and JavaScript with no build step. Serve the folder over HTTPS, because phones only allow location, compass and camera on secure pages. `localhost` also works for desk testing.
+Everything is outdoors and free. No build step and no server: plain ES modules, served by GitHub Pages. Location, compass and camera need HTTPS. Alerts only arrive while the page is open.
 
 | File | What it does |
-| --- | --- |
-| `js/app.js` | Screens, game state, photos |
-| `js/nav.js` | GPS, compass, step-counting fallback |
-| `js/stage.js` | Camera overlay and photo capture |
-| `js/bricks.js` | Brick engine and figures |
-| `js/scenes.js` | The animated scenes (spoilers) |
-| `js/story.js` | Text and coordinates (spoilers) |
-| `js/sound.js` | Synthesised sound |
-
-Photos and progress stay on the player's phone. `vendor/` holds three.js (MIT).
+|---|---|
+| `js/stops.js` | The stops, stories, certainty notes, sources and photo details. Edit the history here. |
+| `js/map.js` | The 1877 map, fitted to modern coordinates with 20 known points (roughly 10 m accuracy) |
+| `js/legs.js` | Walking lines between stops |
+| `js/church.js`, `js/cathedral.*` | The Cathedral explorer, its crowd, and the baked model |
+| `js/stage.js`, `js/window.js` | Camera view and the old photograph standing in it |
+| `tools/` | How the Cathedral was baked from brickwright |
 
 ## Credits
-
-The Cathedral is the brickwright model `creations/burgos` (11,310 pieces), baked by `tools/bake.py`. Its shaped parts come from the [LDraw.org Parts Library](https://library.ldraw.org/) (CC BY 2.0 / CC BY 4.0) and were simplified. LEGO is a trademark of the LEGO Group, which does not sponsor or endorse this project.
+- Map: *Plano de Burgos*, Depósito de la Guerra, 1877. Bibliothèque nationale de France, public domain.
+- Photographs: Juan Laurent and others, public domain or no known restrictions, credited in the app. From Wikimedia Commons, the Rijksmuseum, the National Gallery of Art Library, Cornell University Library and AFCEC.
+- Positions and paths: © OpenStreetMap contributors, ODbL.
+- Cathedral: brickwright. Part shapes from the LDraw.org Parts Library, CC BY. LEGO is a trademark of the LEGO Group, which does not sponsor or endorse this.
+- three.js, MIT.

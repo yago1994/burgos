@@ -1,7 +1,7 @@
 // The brickwright model of Burgos Cathedral (creations/burgos, 11,310 pieces), baked for phones by
 // tools/bake.py: boxes, studs and simplified shaped parts, each with the moment it is laid.
 // The build runs on the GPU: one number, uP, says how far along the work is.
-import { THREE } from './bricks.js';
+import * as THREE from '../vendor/three.module.min.js';
 
 let cached;
 export const loadCathedral = () => (cached ||= fetch(new URL('./cathedral.json', import.meta.url)).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { cached = null; throw e; }));

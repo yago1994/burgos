@@ -1,233 +1,79 @@
-// The game: screens, state and the walk from one stop to the next.
-import { START, STOPS, BARS, UI } from './story.js';
-import { Nav, dist, bearing, turn } from './nav.js';
-import { Stage, stamp } from './stage.js';
-import { SCENES, title, sentry } from './scenes.js';
-import { S, wake, speak, quiet } from './sound.js';
-import { loadCathedral } from './cathedral.js';
+import { STOPS, PREAMBLE } from './stops.js'; import { OldMap } from './map.js'; import { Nav, dist } from './nav.js';
+const $ = (i) => document.getElementById(i), KEY = 'burgos-survey', load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, st = { at: 0, seen: [], ...load() }, save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+st.at = Math.max(0, Math.min(STOPS.length - 1, st.at | 0));
+const nav = new Nav(), map = new OldMap($('sheet')); map.at = st.at; map.seen = new Set(st.seen); let cur = 0, screen = 'open', told = -1, toastT;
+const toast = (t, ms = 5000) => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { e.hidden = true; }, ms); };
 
-const $ = (id) => document.getElementById(id);
-const KEY = 'destierro.v1';
-const fresh = () => ({ i: 0, phase: 'home', ms: 0, hints: 0, misses: 0, shown: 0, lang: null, going: false, done: false });
-let st = fresh(); try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
-st.lang ||= /^es/i.test(navigator.language) ? 'es' : 'en';
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
-const t = (k, v) => { let s = (typeof k === 'string' ? UI[k] : k)[st.lang]; for (const [a, b] of Object.entries(v || {})) s = s.replace(`{${a}}`, b); return s; };
-const stop = () => STOPS[Math.min(st.i, 8)];
-const demo = location.hash === '#ensayo'; // rehearsal: a simulated walker, for testing at a desk
+// ---- Reading aloud, sentence by sentence ----------------------------------------------
+const voice = { on: false, i: 0, els: [], btn: null };
+const pick = () => { const v = speechSynthesis.getVoices().filter((x) => /^en/i.test(x.lang)); return v.find((x) => /natural|premium|enhanced|siri/i.test(x.name)) || v.find((x) => /^en[-_]GB/i.test(x.lang)) || v[0]; };
+function hush() { voice.on = false; try { speechSynthesis.cancel(); } catch {} voice.els.forEach((e) => e.classList.remove('on')); if (voice.btn) voice.btn.textContent = voice.i ? 'Continue' : 'Listen'; }
+function say() { if (!voice.on) return; const e = voice.els[voice.i]; voice.els.forEach((x) => x.classList.toggle('on', x === e)); if (!e) { voice.i = 0; hush(); return; } const u = new SpeechSynthesisUtterance(e.textContent); u.lang = 'en-GB'; const v = pick(); if (v) u.voice = v; u.rate = 0.96; u.onend = () => { if (voice.on && voice.els[voice.i] === e) { voice.i++; say(); } }; u.onerror = () => { if (voice.on && voice.els[voice.i] === e) hush(); }; speechSynthesis.speak(u); const r = e.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 110) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+function listen(btn) { if (!('speechSynthesis' in window)) return toast('This browser cannot read aloud.'); if (voice.on) return hush(); voice.btn = btn; voice.on = true; btn.textContent = 'Pause'; say(); }
+function text(el, paras, btn) { hush(); el.innerHTML = ''; voice.els = []; voice.i = 0; voice.btn = btn; btn.textContent = 'Listen'; for (const p of paras) { const q = document.createElement('p'); for (const s of p.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [p]) { const x = document.createElement('span'); x.className = 's'; x.textContent = s; q.append(x); voice.els.push(x); } el.append(q); } }
 
-// ---- photos: IndexedDB if allowed, memory if not ----
-const pics = new Map(); let dbp;
-const idb = () => (dbp ||= new Promise((r) => { try { const q = indexedDB.open('destierro', 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } }));
-async function putPic(id, blob) { pics.set(id, blob); const d = await idb(); try { d?.transaction('p', 'readwrite').objectStore('p').put(blob, id); } catch {} }
-async function loadPics() { const d = await idb(); if (!d) return; await new Promise((r) => { try { const q = d.transaction('p').objectStore('p').openCursor(); q.onsuccess = () => { const c = q.result; if (c) { pics.set(c.key, c.value); c.continue(); } else r(); }; q.onerror = r; } catch { r(); } }); }
-async function wipePics() { pics.clear(); const d = await idb(); try { d?.transaction('p', 'readwrite').objectStore('p').clear(); } catch {} }
+// ---- Screens -----------------------------------------------------------------------------
+function go(n) { $('toast').hidden = true; if (screen === 'ar' && n !== 'ar') endAR(); if (screen === 'church' && n !== 'church') church?.stop(); if (n !== 'stop') hush(); screen = n; $('open').classList.toggle('on', n === 'open'); for (const s of ['stop', 'pic', 'ar', 'church']) $(s).hidden = s !== n; n === 'map' ? map.start() : map.stop(); if (n === 'map') { map.dirty = 1; card(); } }
+const metres = (m) => (m < 1000 ? `${Math.round(m / 5) * 5} m` : `${(m / 1000).toFixed(1)} km`);
+function card() {
+  const s = STOPS[st.at]; $('cy').textContent = s.y; $('ct').textContent = `${s.n}. ${s.t}`; $('ca').textContent = s.at; const near = nav.pos && nav.src === 'gps' && dist(nav.pos, s), here = near && nav.arrived(s);
+  if (here) { $('far').textContent = 'You are here.'; if (told !== st.at) { told = st.at; navigator.vibrate?.([120, 60, 200]); toast(`You have reached ${s.at}. The year is ${s.y}.`, 9000); try { if (document.hidden && Notification.permission === 'granted') navigator.serviceWorker?.ready.then((r) => r.showNotification(`${s.y}: ${s.t}`, { body: `You have reached ${s.at}.`, icon: 'icon-192.png', tag: 'burgos' })); } catch {} } }
+  else if (near) $('far').textContent = near > 6000 ? `You are ${metres(near)} from Burgos. You can still open every stop.` : `${metres(near)} away in a straight line. Follow the red line.`;
+  else { const l = s.leg; let m = 0; if (l) for (let i = 1; i < l.length; i++) m += dist({ lat: l[i - 1][0], lng: l[i - 1][1] }, { lat: l[i][0], lng: l[i][1] }); $('far').textContent = `${l ? `${metres(m)} on foot from stop ${s.n - 1}. ` : 'The walk starts here. '}${nav.gps === 'denied' ? 'Your location is switched off for this page.' : nav.gps === 'wait' ? 'Looking for you…' : ''}`; }
+  $('here').textContent = here ? 'Step into ' + s.y : 'Open this stop';
+}
+nav.addEventListener('change', () => { if (nav.pos) map.setMe(nav.pos.lat, nav.pos.lng, nav.pos.acc, nav.heading); if (screen === 'map') card(); });
+setInterval(() => { if (nav.pos && screen === 'map') map.setMe(nav.pos.lat, nav.pos.lng, nav.pos.acc, nav.heading); }, 80);
+function open(i) {
+  cur = i; const s = STOPS[i]; $('sy').textContent = s.y; $('st').textContent = s.t; $('sa').textContent = `Stop ${s.n} of ${STOPS.length}. ${s.at}`;
+  const h = $('hero'); h.innerHTML = ''; const lab = document.createElement('span'); lab.className = 'ui'; if (s.pic) { const im = document.createElement('img'); im.src = s.pic.url; im.alt = `${s.at}, about ${s.pic.year}`; h.append(im); lab.textContent = `Photographed about ${s.pic.year}. Tap to explore`; if (s.pic.year === 1863) lab.textContent = 'Photographed in 1863. Tap to explore'; } else { const c = document.createElement('canvas'); c.width = 900; c.height = 700; h.append(c); map.detail(i, c); lab.textContent = 'This spot on the 1877 map'; } h.append(lab); h.disabled = !s.pic;
+  text($('story'), s.s, $('listen')); $('mins').textContent = `About ${Math.max(1, Math.round(s.s.join(' ').split(/\s+/).length / 140))} min`; $('hold').hidden = !s.pic; $('model').hidden = !s.church;
+  $('look').innerHTML = ''; for (const l of s.look) { const li = document.createElement('li'); li.textContent = l; $('look').append(li); } $('sure').textContent = s.sure; $('src').innerHTML = ''; $('src').append('Sources'); for (const [n, u] of s.src) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = n; $('src').append(a); }
+  $('next').textContent = i < STOPS.length - 1 ? `Next: ${STOPS[i + 1].y}` : 'Back to the map'; go('stop'); $('stop').scrollTop = 0;
+}
+function done(i) { if (!st.seen.includes(i)) st.seen.push(i); map.seen.add(i); st.at = Math.min(STOPS.length - 1, i + 1); map.at = st.at; save(); }
+$('next').onclick = () => { done(cur); if (nav.gps !== 'ok') nav.origin(STOPS[cur]); go('map'); map.size(); map.leg(); };
+$('tomap').onclick = () => go('map'); $('here').onclick = () => open(st.at); $('listen').onclick = () => listen($('listen')); $('find').onclick = () => map.leg(); $('whole').onclick = () => { map.all(); label(); }; $('about').onclick = () => { text($('pre'), PREAMBLE, $('prelisten')); $('begin').textContent = 'Back to the map'; go('open'); };
+const label = () => { $('follow').textContent = map.follow ? 'Stop following' : 'Follow me'; }; $('follow').onclick = () => { if (!nav.pos || nav.src !== 'gps') { nav.startSensors(); nav.startGPS(); return toast(nav.gps === 'denied' ? 'Allow location for this page in your browser settings, then tap again.' : 'Looking for your position. Tap again in a moment.'); } if (!map.near()) return toast('You are off the edge of this map.'); map.follow = !map.follow; if (map.follow) map.v.z = Math.max(map.v.z, 0.9); label(); }; map.addEventListener('free', label);
+map.addEventListener('pin', (e) => { st.at = e.detail; map.at = st.at; save(); card(); map.leg(); }); map.addEventListener('size', () => { map.pad = [70, $('card').offsetHeight || 220]; });
+$('prelisten').onclick = () => listen($('prelisten'));
+$('begin').onclick = async () => { hush(); const m = nav.startSensors(); nav.startGPS(); try { if (window.Notification?.permission === 'default') Notification.requestPermission(); } catch {} try { (await window.claude?.use?.('permissions'))?.request?.(['motion']); } catch {} go('map'); map.size(); map.pad = [70, $('card').offsetHeight || 220]; map.v = { x: 1740, y: 1000, z: 0.25, r: 0 }; setTimeout(() => map.leg(), 500); await m; try { await navigator.wakeLock?.request('screen'); } catch {} setTimeout(() => { if (nav.gps === 'denied' || nav.gps === 'none') toast('No location here, so tap the numbers on the map to move along the route.', 8000); }, 1500); };
 
-const nav = new Nav(), world = $('world');
-let stage; try { stage = new Stage($('gl'), $('feed')); } catch { stage = null; }
-const buzz = (p) => { try { navigator.vibrate?.(p); } catch {} };
+// ---- The old picture, close up ---------------------------------------------------------
+const Z = { x: 0, y: 0, k: 1, i: -1 }; const draw = () => { $('pimg').style.transform = `translate(${Z.x}px,${Z.y}px) scale(${Z.k})`; document.querySelectorAll('.dot').forEach((d, i) => { const p = STOPS[cur].pic.dots[i], w = STOPS[cur].pic; d.style.left = Z.x + p[0] * w.w * Z.k + 'px'; d.style.top = Z.y + p[1] * w.h * Z.k + 'px'; }); };
+const room = () => { const z = $('pzone'), s = $('pic').querySelector('.sheet').offsetHeight; return [z.clientWidth, z.clientHeight - s]; }; let za; const glide = (x, y, k) => { const a = { ...Z }, t0 = performance.now(), T = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 650; cancelAnimationFrame(za); const f = (n) => { const u = Math.min(1, (n - t0) / T), e = u * u * (3 - 2 * u); Z.k = a.k + (k - a.k) * e; Z.x = a.x + (x - a.x) * e; Z.y = a.y + (y - a.y) * e; draw(); if (u < 1) za = requestAnimationFrame(f); }; za = requestAnimationFrame(f); };
+const whole = (now) => { const p = STOPS[cur].pic, [w, h] = room(), k = Math.min(w / p.w, (h - 70) / p.h) , K = Math.max(k, Math.min(w / p.w * 1, (h) / p.h)); const x = (w - p.w * K) / 2, y = Math.max(0, (h - p.h * K) / 2); if (now) { Object.assign(Z, { x, y, k: K }); draw(); } else glide(x, y, K); };
+function detail(i) { const p = STOPS[cur].pic; Z.i = i; document.querySelectorAll('.dot').forEach((d, j) => d.classList.toggle('on', j === i)); if (i < 0) { $('pt').textContent = p.year === 1863 ? '6 January 1863' : `About ${p.year}`; $('px').textContent = `${p.dots.length} details are marked. Tap one, or pinch to look around.`; whole(); return; } $('pt').textContent = p.dots[i][2]; $('px').textContent = p.dots[i][3]; requestAnimationFrame(() => { const [w, h] = room(), k = Math.max(w / p.w, h / p.h) * 2.1; glide(w / 2 - p.dots[i][0] * p.w * k, h / 2 - p.dots[i][1] * p.h * k, k); }); }
+function pic() { const p = STOPS[cur].pic; if (!p) return; go('pic'); const im = $('pimg'); im.src = p.url; im.alt = STOPS[cur].at; im.style.width = p.w + 'px'; im.style.height = p.h + 'px'; document.querySelectorAll('.dot').forEach((d) => d.remove()); p.dots.forEach((d, i) => { const b = document.createElement('button'); b.className = 'dot'; b.setAttribute('aria-label', d[2]); b.onclick = () => detail(i); $('pzone').append(b); }); $('pc').textContent = p.credit; detail(-1); whole(true); }
+{ const P = new Map(), el = $('pzone'); let g0 = 0, mx, my; el.addEventListener('pointerdown', (e) => { P.set(e.pointerId, [e.clientX, e.clientY]); g0 = 0; cancelAnimationFrame(za); }); const up = (e) => { P.delete(e.pointerId); g0 = 0; }; addEventListener('pointerup', up); addEventListener('pointercancel', up); const zoom = (r, cx, cy) => { const k = Math.max(0.15, Math.min(6, Z.k * r)); r = k / Z.k; Z.x = cx - (cx - Z.x) * r; Z.y = cy - (cy - Z.y) * r; Z.k = k; };
+  addEventListener('pointermove', (e) => { const o = P.get(e.pointerId); if (!o || screen !== 'pic') return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) { Z.x += dx; Z.y += dy; } else { const [a, b] = [...P.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2; if (g0) { zoom(g / g0, cx, cy); Z.x += cx - mx; Z.y += cy - my; } g0 = g; mx = cx; my = cy; } draw(); }); el.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); draw(); }, { passive: false }); }
+$('hero').onclick = pic; $('pback').onclick = () => back(); $('pnext').onclick = () => detail((Z.i + 1) % STOPS[cur].pic.dots.length); $('phold').onclick = $('hold').onclick = () => hold();
+const back = () => { const y = $('stop').scrollTop; go('stop'); $('stop').scrollTop = y; };
 
-// ---- the sword: nine pieces, drawn once and used by the compass and the reward screen ----
-function swordSVG(n, hot = -1) {
-  // Lies along +x from 0 to 300, centred on y = 0.
-  const P = [
-    '<circle cx="13" cy="0" r="13"/>', '<path d="M26-6h34v12H26z"/>', '<path d="M60-36h13v72H60z"/>',
-    ...[0, 1, 2, 3, 4].map((i) => `<path d="M${74 + i * 38}-11h37v22h-37z"/><path d="M${80 + i * 38}-2h25v4h-25z" fill="#0003" stroke="none"/>`), '<path d="M264-11h10L302 0l-28 11h-10z"/>'];
-  const col = ['#d9a520', '#8c4a1c', '#d9a520', ...Array(6).fill('#e6eef3')];
-  return P.map((d, i) => `<g fill="${i < n ? col[i] : 'none'}" stroke="${i < n ? '#26120a' : '#8d4a57'}" stroke-width="${i < n ? 1.5 : 1.2}" ${i < n ? '' : 'stroke-dasharray="4 4"'}>${d}${i === hot ? '<animateTransform attributeName="transform" type="translate" from="0 -70" to="0 0" dur=".7s" calcMode="spline" keySplines=".2 .8 .3 1" keyTimes="0;1"/>' : ''}</g>`).join('');
+// ---- The old picture, held up to the real place --------------------------------------------
+let stage, win;
+async function hold() {
+  hush(); const p = STOPS[cur].pic; go('ar'); $('ay').textContent = $('athen').textContent = p.year; $('wipe').value = 1; $('fade').value = 0.85; $('amsg').textContent = 'Opening the camera…'; const mine = cur;
+  const [{ Stage }, { oldWindow }] = await Promise.all([import('./stage.js'), import('./window.js')]); if (screen !== 'ar' || mine !== cur) return; stage ||= new Stage($('gl'), $('feed')); win = oldWindow(p); stage.show(win); stage.lift = 0.16; win.fade(0.85);
+  const m = stage.askMotion(); try { await (await window.claude?.use?.('permissions'))?.request?.(['camera', 'motion']); } catch {} await m; const ok = await stage.openCamera(); if (screen !== 'ar') return stage.stop(); stage.place(); $('amsg').textContent = ok ? 'Point at the real place. Drag to turn, pinch to resize, then slide between the years.' : 'The camera is not available in this window. Open the page in Safari or Chrome on your phone.';
 }
-function drawDial() {
-  let ring = ''; for (let i = 0; i < 36; i++) { const a = i * 10; ring += `<g transform="rotate(${a})"><rect x="-12.4" y="-156" width="24.8" height="27" rx="2.5" fill="${i % 9 === 0 ? '#8f1a2d' : i % 2 ? '#5a1a29' : '#64202f'}"/><circle cx="0" cy="-142.500" r="6.500" fill="${i % 9 === 0 ? '#a82238' : i % 2 ? '#6b2333' : '#77293a'}"/></g>`; }
-  $('dial').innerHTML = `<circle r="128" fill="#1d060d"/><g id="ring">${ring}</g><circle r="96" fill="none" stroke="#45131f" stroke-width="2"/><g id="glow" opacity="0"><circle r="122" fill="none" stroke="#fac80a" stroke-width="6"/></g><g id="needle"><g transform="rotate(-90) scale(.72) translate(-141 0)">${swordSVG(st.i)}</g>${st.i < 9 ? '<path d="M0-122l13 23H-13z" fill="#fac80a"/>' : ''}</g>`;
-}
+function endAR() { stage?.stop(); win = null; }
+$('wipe').oninput = (e) => { const v = +e.target.value, y = STOPS[cur].pic.year, n = new Date().getFullYear(); win?.set(v); $('ay').textContent = Math.round(n + (y - n) * v); }; $('fade').oninput = (e) => win?.fade(+e.target.value); $('place').onclick = () => stage?.place(); $('aback').onclick = back;
+$('shoot').onclick = async () => { if (!win) return; const s = STOPS[cur], b = await stage.snap(`${s.at.split(',')[0]}, ${s.pic.year} and today`, 'The Burgos Survey'); const f = new File([b], `burgos-${s.id}.jpg`, { type: 'image/jpeg' }); try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); toast('Picture saved.'); };
 
-// ---- screens ----
-const SCREENS = ['home', 'brief', 'phone', 'seek', 'tell', 'echo', 'facts', 'truce', 'end']; let cur = '';
-function go(name) {
-  const was = cur; cur = name; quiet(); for (const s of SCREENS) $(s).hidden = s !== name; $(name).scrollTop = 0; $('sure').hidden = true;
-  if (!['home', 'echo', 'end'].includes(name) && stage) { stage.stop(); clearStill(); }
-  if (['seek', 'tell', 'echo', 'facts', 'truce', 'end'].includes(name) && name !== st.phase && !(name === 'echo' && checking)) { st.phase = name; save(); }
-  ({ home: home, seek: seek, tell: tell, facts: facts, truce: truce, end: end }[name])?.(was);
-  awake();
+// ---- The Cathedral -----------------------------------------------------------------------
+let church, PARTS, part = -1;
+async function cathedral() {
+  hush(); go('church'); $('cn').textContent = 'Fetching the model…'; $('cw').textContent = $('ctext').textContent = '';
+  if (!church) { try { const m = await import('./church.js'); PARTS = m.PARTS; church = new m.Church($('ccanvas')); await church.load(); } catch (e) { console.error(e); church = null; $('cn').textContent = 'The model could not be loaded'; $('ctext').textContent = 'Check your signal and try again.'; return; }
+    church.onYear = (y, p) => { $('cyear').textContent = y; if (document.activeElement !== $('ctime')) $('ctime').value = p; }; church.onDone = () => { $('cplay').textContent = 'Build it'; };
+    const all = [{ n: 'Whole church' }, ...PARTS]; all.forEach((q, i) => { const b = document.createElement('button'); b.textContent = i ? `${i}. ${q.n}` : q.n; b.onclick = () => see(i - 1); $('parts').append(b); if (i) { const t = document.createElement('button'); t.className = 'tag'; t.textContent = i; t.setAttribute('aria-label', q.n); t.onclick = () => see(i - 1); $('tags').append(t); } });
+    church.onFrame = () => { const sh = $('church').querySelector('.sheet').offsetHeight; church.shift = sh / 2 / (church.H || 1) * 0.85; [...$('tags').children].forEach((t, i) => { const [x, y, z] = church.project(...PARTS[i].at), off = z > 1 || church.p < 0.99 || y > church.H - sh - 20 || y < 60; t.style.display = off ? 'none' : ''; t.style.left = x + 'px'; t.style.top = y + 'px'; }); }; }
+  if (screen !== 'church') return; church.start(); see(-1);
 }
-function labels() {
-  document.documentElement.lang = st.lang;
-  document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
-  document.querySelectorAll('[data-lang]').forEach((e) => e.setAttribute('aria-pressed', e.dataset.lang === st.lang));
-  $('bShot').setAttribute('aria-label', t('shoot'));
-  const ic = ['<circle cx="22" cy="22" r="19" fill="#1d060d" stroke="#71293a" stroke-width="4"/><path d="M22 6l7 17-7-3-7 3z" fill="#fac80a" transform="rotate(38 22 22)"/>', '<path d="M10 32c4-4 3-9 3-14a9 9 0 0118 0c0 5-1 10 3 14z" fill="#fac80a"/><circle cx="22" cy="36" r="4" fill="#f6ede2"/>', '<rect x="12" y="4" width="20" height="36" rx="4" fill="#f6ede2"/><rect x="15" y="9" width="14" height="24" fill="#1e5aa8"/><path d="M17 33v-9h3v-4h4v4h3v9z" fill="#d7ba8c"/>', '<g transform="translate(22 22) rotate(-45) scale(.13) translate(-150 0)">' + swordSVG(6) + '</g>'];
-  $('how').innerHTML = UI.how.map((h, i) => `<li><svg viewBox="0 0 44 44" aria-hidden="true">${ic[i]}</svg><span>${h[st.lang]}</span></li>`).join('');
-  bars('trBars', BARS.truce); bars('enBars', BARS.end);
-}
-const bars = (id, list) => { $(id).innerHTML = list.map(([n, d]) => `<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(n + ', Burgos')}"><b>${n}</b><i>${t('map')}</i><span>${d[st.lang]}</span></a>`).join(''); };
+function see(i) { part = i; [...$('parts').children].forEach((b, j) => { b.classList.toggle('on', j === i + 1); if (j === i + 1) $('parts').scrollTo({ left: b.offsetLeft - 60, behavior: 'smooth' }); }); [...$('tags').children].forEach((t, j) => t.classList.toggle('on', j === i)); const p = PARTS[i]; $('cn').textContent = p ? p.n : 'The Cathedral at work'; $('cw').textContent = p ? p.y : 'First stone, 20 July 1221'; $('ctext').textContent = p ? p.x : 'Drag to turn. Two fingers move and zoom. Tap a number to visit a part, or press Build it to watch five centuries of work.'; if (p && church.p < 0.99) { church.run = 0; church.set(1); $('cplay').textContent = 'Build it'; } church.fly(p ? p.v : { x: 6, y: 22, z: 4, az: 0.55, el: 0.3, d: 158 }); }
+$('model').onclick = cathedral; $('cback').onclick = back; $('cplay').onclick = () => { if (!church) return; if (church.run) { church.run = 0; $('cplay').textContent = 'Go on'; } else { church.build(); $('cplay').textContent = 'Stop'; if (part >= 0) see(-1); } }; $('ctime').oninput = (e) => { if (church) { church.run = 0; $('cplay').textContent = 'Go on'; church.set(+e.target.value); } }; $('ctime').onchange = (e) => e.target.blur(); $('cpan').onclick = () => { if (!church) return; church.panMode = !church.panMode; $('cpan').textContent = church.panMode ? 'Turn' : 'Move'; };
 
-// ---- clock: only runs while you are playing, stops at the bar ----
-let lastTick = Date.now();
-setInterval(() => { const now = Date.now(), d = Math.min(now - lastTick, 90000); lastTick = now; if (st.going && !st.done && !['truce', 'home', 'brief', 'phone'].includes(cur)) { st.ms += d; if (Math.random() < 0.1) save(); } if (cur === 'seek') $('sClock').textContent = clock(); }, 1000);
-const clock = () => { const m = Math.floor(st.ms / 60000); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h`; };
-let lock; async function awake() { if (!st.going || document.hidden || lock) return; try { lock = await navigator.wakeLock?.request('screen'); lock?.addEventListener('release', () => { lock = null; }); } catch {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { awake(); if (st.going) nav.startGPS(); document.title = 'Destierro'; } else save(); });
-
-// ---- home ----
-function home() { world.className = 'night'; $('bStart').textContent = st.going && !st.done ? t('resume') : t('start'); $('bReset').hidden = !st.going; $('bReset').textContent = t('restart'); $('bReset').dataset.arm = ''; if (stage) { stage.stop(); const s = title(); s.view = [-0.72, 0.1]; stage.show(s); stage.zoom = 0.86; stage.lift = -0.06; } }
-$('bStart').onclick = () => { wake(); S.tune('title'); if (st.done) { st = { ...fresh(), lang: st.lang }; wipePics(); } go('brief'); };
-$('bReset').onclick = (e) => { if (!e.target.dataset.arm) { e.target.dataset.arm = 1; e.target.textContent = t('sure'); return; } st = { ...fresh(), lang: st.lang }; save(); wipePics(); home(); };
-$('bCheck').onclick = () => { wake(); go('phone'); };
-document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });
-document.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = () => { st.lang = b.dataset.lang; save(); labels(); home(); }; });
-
-// Some viewers hand out camera and motion through their own prompt, which reloads the page.
-async function platform() { try { const p = await Promise.race([window.claude?.use?.('permissions'), new Promise((r) => setTimeout(r, 1500))]); if (!p) return; const want = []; for (const k of ['motion', 'camera']) { let s; try { s = await p.state?.(k); } catch {} if (s !== 'granted' && s !== 'unavailable') want.push(k); } if (want.length) await p.request(want); } catch {} }
-$('bAllow').onclick = async () => {
-  wake(); const first = !st.going; if (first) { st.going = true; st.phase = 'seek'; } save();
-  const s = nav.startSensors(); nav.startGPS(); await s; await platform();
-  try { if ('Notification' in window && Notification.permission === 'default' && top === self) Notification.requestPermission(); } catch {}
-  if (nav.src === 'none') nav.origin(st.i ? STOPS[st.i - 1] : START);
-  go(st.phase === 'home' ? 'seek' : st.phase === 'echo' ? 'tell' : st.phase);
-};
-
-// ---- phone test ----
-let checking = false;
-const mark = (id, ok, s) => { $(id).textContent = s; $(id).className = ok === null ? '' : ok ? 'ok' : 'no'; };
-$('bRun').onclick = async () => {
-  wake(); for (const k of ['kLoc', 'kComp', 'kCam']) mark(k, null, '…'); const s = nav.startSensors(); nav.startGPS(); await s; await platform();
-  if (stage) { const c = await stage.openCamera(); mark('kCam', c, c ? t('ckOk') : t('ckNo')); stage.stop(); } else mark('kCam', false, 'WebGL');
-  const t0 = Date.now(); const poll = setInterval(() => { const late = Date.now() - t0 > 12000; if (nav.compassAt) mark('kComp', true, `${Math.round(nav.heading)}°`); else if (Date.now() - t0 > 2500) mark('kComp', false, t('ckNo')); if (nav.src === 'gps') mark('kLoc', true, `± ${Math.round(nav.pos.acc)} m`); else if (nav.gps === 'denied' || nav.gps === 'none' || late) mark('kLoc', false, t('ckGpsNo')); if (cur !== 'phone') clearInterval(poll); }, 400);
-};
-$('bBell').onclick = () => { wake(); arriveSound(); };
-$('bSentry').onclick = () => { checking = true; openEcho(sentry(), { photo: UI.ck, name: { en: 'Destierro', es: 'Destierro' } }); };
-
-// ---- walking ----
-let armed = false;
-function seek(was) {
-  const s = stop(); if (was !== 'seek') armed = true; world.className = 'night';
-  if (nav.src !== 'gps' && was !== 'seek') nav.origin(st.i ? STOPS[st.i - 1] : START);
-  $('sDay').textContent = `${t('day')} ${st.i + 1} ${t('of')} 9`; $('sClock').textContent = clock();
-  $('days').innerHTML = STOPS.map((_, i) => `<i class="${i < st.i ? 'on' : i === st.i ? 'now' : ''}"></i>`).join('');
-  $('riddle').textContent = t(s.riddle); hints(); drawDial(); needle();
-}
-function hints() { const s = stop(); $('hints').innerHTML = ''; if (st.shown > 0) add(t(s.hint)); if (st.shown > 1) add(`${t(s.name)}. ${t(s.sub)}.`); function add(x) { const p = document.createElement('p'); p.textContent = x; $('hints').append(p); } $('bHint').textContent = st.shown ? t('hint2') : t('hint'); $('bHint').disabled = st.shown > 1; $('bHint').style.opacity = st.shown > 1 ? 0.4 : 1; }
-$('bHint').onclick = () => { if (st.shown < 2) { st.shown++; st.hints++; save(); S.tap(); hints(); $('hints').lastChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
-let ang = 0, legMax = 0, lastBeep = 0;
-function needle() {
-  const s = stop(), v = nav.to(s); if (!v) { $('fM').textContent = '···'; $('fH').textContent = ''; } else {
-    const m = v.m < 30 ? Math.round(v.m / 5) * 5 : Math.round(v.m / 10) * 10; $('fM').textContent = `${m} m`;
-    const h = v.m < 45 ? 4 : v.m < 90 ? 3 : v.m < 180 ? 2 : v.m < 320 ? 1 : 0; $('fH').textContent = `${UI.heat[h][st.lang]}`;
-    $('seek').style.background = ['#2a0a13', '#300b15', '#3a0d17', '#480f1a', '#5c121d'][h];
-    const north = nav.heading === null ? 0 : nav.heading; ang += turn(ang, v.b - north); $('needle')?.setAttribute('transform', `rotate(${ang.toFixed(1)})`); $('ring')?.setAttribute('transform', `rotate(${(-north).toFixed(1)})`);
-    const on = nav.heading !== null && Math.abs(turn(0, ang)) < 12; $('glow')?.setAttribute('opacity', on ? 0.9 : 0); if (on && !needle.on && Date.now() - lastBeep > 5000) { lastBeep = Date.now(); buzz(18); } needle.on = on;
-  }
-  const parts = []; if (nav.src === 'gps') parts.push(t('sGps', { a: Math.round(nav.pos.acc) })); else parts.push(t(nav.gps === 'denied' || nav.gps === 'none' ? 'sDenied' : 'sWait')); if (nav.heading === null) parts.push(t('sNoComp'), t('sUp')); $('gps').textContent = parts.join(' ');
-  if (cur === 'seek' && armed && nav.arrived(s)) arrive();
-}
-nav.addEventListener('change', () => { if (cur === 'seek') needle(); });
-(function spin() { if (cur === 'seek' && !document.hidden) { needle(); } else if (cur === 'tell') aimStep(); setTimeout(() => requestAnimationFrame(spin), 60); })();
-const arriveSound = () => { S.bell(); setTimeout(() => S.tune('arrive'), 500); buzz([120, 80, 120, 80, 400]); };
-async function arrive() {
-  if (!armed) return; armed = false; arriveSound(); document.title = '🔔 Destierro';
-  if (document.hidden) try { const o = { body: t('note'), icon: 'icon-192.png', tag: 'stop', vibrate: [200, 100, 200] }; const r = await navigator.serviceWorker?.getRegistration(); if (r) r.showNotification('Destierro', o); else new Notification('Destierro', o); } catch {}
-  go('tell');
-}
-$('bHere').onclick = () => { const v = nav.to(stop()); if (v && v.m > 90 + Math.min(60, v.acc)) { $('sureT').textContent = t('far', { m: Math.round(v.m / 10) * 10 }); $('sure').hidden = false; $('sure').scrollIntoView({ block: 'nearest' }); } else { armed = true; arrive(); } };
-$('bYes').onclick = () => { armed = true; arrive(); }; $('bNo').onclick = () => { $('sure').hidden = true; };
-
-// ---- arrival: story and the detail in the stone ----
-let solved = false, aimHeld = 0, aimAt = 0;
-function tell() {
-  const s = stop(); solved = false; aimHeld = 0; $('tDay').textContent = `${t('day')} ${st.i + 1}. ${t('arrived')}`; $('tName').textContent = t(s.name); $('tSub').textContent = t(s.sub);
-  $('story').innerHTML = ''; for (const x of t(s.story).split('\n')) { const p = document.createElement('p'); p.textContent = x; $('story').append(p); }
-  $('bListen').textContent = t('listen'); $('bListen').hidden = !('speechSynthesis' in window); $('qAsk').textContent = t(s.ask); $('qSay').textContent = ''; $('qSay').className = 'say'; $('bOpen').hidden = true; $('bSkipQ').hidden = false; $('bSkipQ').textContent = s.aim ? t('aimOk') : t('skipQ');
-  const body = $('qBody');
-  if (s.aim) body.innerHTML = `<div id="aim"><span>${t('offL')}</span><span>${t('offR')}</span><div class="z"></div><div class="m"></div><div class="f"></div></div>`;
-  else if (s.grid) { const man = (i) => `<svg viewBox="0 0 40 60" aria-hidden="true"><g fill="#8a6d45"><circle cx="20" cy="15" r="8"/><path d="M8 60V32q0-9 12-9t12 9v28z"/>${i === 1 ? '<path d="M12 8l3-7 5 4 5-4 3 7z"/><circle cx="33" cy="40" r="6"/>' : i === 2 ? '<path d="M33 8h3v44h-3zM29 40h11v3H29z"/><path d="M13 17h14l-7 14z"/>' : i === 0 ? '<path d="M12 10h16l-8-9z"/>' : i === 4 ? '<path d="M12 10h16l-8-9z"/><path d="M4 34h9v13q-4 4-9 0z"/>' : '<path d="M11 7h18v4H11z"/>'}</g></svg>`; body.innerHTML = `<div class="niches">${s.grid.map((n, i) => `<button data-a="${i}" aria-label="${i < 3 ? 1 : 2}-${i % 3 + 1}">${man(i)}</button>`).join('')}</div>`; }
-  else body.innerHTML = `<div class="opts">${s.opts.map((o, i) => `<button data-a="${i}">${o[st.lang]}</button>`).join('')}</div>`;
-  body.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => { if (solved) return; if (+b.dataset.a === s.right) { b.classList.add('yes'); good(); } else { b.classList.add('nope'); b.disabled = true; st.misses++; save(); S.bad(); buzz(60); say(t(s.nudge), 'bad'); } }; });
-}
-const say = (x, c) => { $('qSay').textContent = x; $('qSay').className = 'say ' + c; };
-function good(skip) { solved = true; if (!skip) { S.good(); buzz([40, 40, 40]); } const s = stop(); say(skip ? `${s.opts ? t(s.opts[s.right]) : s.grid ? s.grid[s.right] : t('right')}` : t('right'), 'good'); if (s.grid) document.querySelectorAll('.niches button').forEach((b, i) => { b.classList.toggle('yes', i === s.right); }); $('bSkipQ').hidden = true; $('bOpen').hidden = false; $('bOpen').scrollIntoView({ block: 'end', behavior: 'smooth' }); }
-$('bSkipQ').onclick = () => { if (!stop().aim) st.misses++; save(); good(!stop().aim); };
-function aimStep() {
-  const s = stop(), el = $('aim'); if (!s.aim || solved || !el || nav.heading === null) { aimAt = 0; return; } const now = performance.now(), dt = aimAt ? now - aimAt : 0; aimAt = now;
-  const from = nav.src === 'gps' ? nav.pos : s, off = turn(nav.heading, bearing(from, s.aim)); el.querySelector('.m').style.left = `${50 + Math.max(-48, Math.min(48, off * 0.8))}%`;
-  if (Math.abs(off) < 11) { aimHeld += dt; if (aimHeld > 150) say(t('onAim'), ''); } else { aimHeld = Math.max(0, aimHeld - dt * 2); if ($('qSay').textContent) say('', ''); } el.querySelector('.f').style.width = `${Math.min(100, aimHeld / 18)}%`; if (aimHeld > 1800) good();
-}
-$('bListen').onclick = () => { const s = stop(), u = speak(t(s.story), st.lang); $('bListen').textContent = u ? t('stop') : t('listen'); if (u) u.onend = () => { $('bListen').textContent = t('listen'); }; };
-
-// ---- the echo ----
-let shot = false, played = {}, capT;
-const cap = (x) => { $('eCap').textContent = x; };
-function clearStill() { const i = $('still'); if (i.src) URL.revokeObjectURL(i.src); i.removeAttribute('src'); i.hidden = true; }
-async function openEcho(made, s) {
-  if (!stage) return go('facts'); wake(); quiet(); shot = false; played = {}; stage.stop(); clearStill();
-  const m = stage.askMotion(); go('echo'); $('polar').hidden = true; $('yr').hidden = !made.scrub; $('scrub').hidden = !made.scrub; $('bNext').className = checking ? 'lit' : ''; $('bBg').hidden = true;
-  const mo = await m; const cam = demo ? false : await stage.openCamera(); if (cur !== 'echo') { stage.stop(); return; } world.className = cam ? '' : 'night'; $('bBg').hidden = cam; $('bCentre').style.visibility = mo && cam ? '' : 'hidden';
-  stage.show(made); stage.lift = made.world ? 0 : 0.13; stage.s = s; const mission = () => { $('eCap').innerHTML = ''; const b = document.createElement('b'); b.textContent = `${t('photoT')}: `; $('eCap').append(b, t(s.photo)); };
-  if (cam || checking) mission(); else cap(t('noCam')); clearTimeout(capT); capT = setTimeout(() => { if (cur === 'echo') cap(stage.sensing ? t('drag2') : made.world ? t('dragW') : t('drag')); capT = setTimeout(() => cur === 'echo' && mission(), 4500); }, 6500);
-  stage.mission = mission; acts();
-}
-const ctx = { s: S, buzz, cap: (x) => { clearTimeout(capT); cap(t(x)); capT = setTimeout(() => cur === 'echo' && stage.mission?.(), 7500); }, year: (y) => { $('yr').textContent = y; }, done: (id) => { played[id] = 'done'; if (cur === 'echo') { $('bNext').className = 'lit'; acts(); } if (id === 'fin') $('end').dataset.fin = 1; } };
-function acts() {
-  const m = stage?.made, el = $('acts'); el.innerHTML = ''; if (!m) return;
-  for (const a of m.acts) {
-    const n = played[a.id + '#'] || 0, over = n >= (a.n || 1); if (a.after && played[a.after] !== 'done') continue; if (over && !(a.again && played[a.id] === 'done')) continue;
-    const L = a[st.lang], b = document.createElement('button'); b.className = 'go'; b.textContent = L[Math.min(n, L.length - 1)]; b.id = 'act-' + a.id;
-    b.onclick = () => { if (b.disabled) return; wake(); const k = played[a.id + '#'] || 0; if (a.again) { played[a.id] = ''; played[a.id + '#'] = 0; } played[a.id + '#'] = (a.again ? 0 : k) + 1; if (a.loop) { played[a.loop] = ''; played[a.loop + '#'] = 0; setTimeout(() => { played[a.id + '#'] = 0; if (cur === 'echo') acts(); }, 4500); } a.run(a.again ? 0 : k); b.disabled = true; b.style.opacity = 0.5; if ((a.n || 1) > k + 1) setTimeout(acts, 1700); else setTimeout(() => { if (played[a.id] !== 'done') el.innerHTML = ''; }, 250); };
-    el.append(b);
-  }
-}
-setInterval(() => { const s = stage?.made?.scrub; if (s && cur === 'echo' && document.activeElement !== $('scrub')) $('scrub').value = s.get(); }, 120);
-$('scrub').oninput = (e) => { stage?.made?.scrub?.set(+e.target.value); }; $('scrub').onchange = (e) => e.target.blur();
-$('bOpen').onclick = () => { checking = false; const s = stop(); openEcho(SCENES[s.id](ctx), s); };
-$('bCentre').onclick = () => { S.tap(); stage.place(); };
-$('fBg').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const i = $('still'); clearStill(); i.src = URL.createObjectURL(f); i.hidden = false; world.className = ''; e.target.value = ''; };
-$('bShot').onclick = async () => {
-  if (!stage?.made) return; S.shutter(); $('flash').className = ''; void $('flash').offsetWidth; $('flash').className = 'go2';
-  const s = stage.s, d = new Date().toLocaleDateString(st.lang === 'es' ? 'es-ES' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), still = $('still').hidden ? null : $('still');
-  const blob = await stage.snap(t(s.name), `Destierro · ${checking ? '' : `${t('day')} ${st.i + 1} · `}${d}`, still); if (!checking) { await putPic(st.i, blob); $('bNext').className = 'lit'; } shot = true;
-  const p = $('polar'), im = p.querySelector('img'); if (im.src) URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(blob); p.hidden = false; cap(checking ? '' : t('kept')); setTimeout(() => { p.hidden = true; if (cur === 'echo') stage.mission?.(); }, 2600);
-};
-$('bNext').onclick = () => { clearTimeout(capT); if (checking) { checking = false; go('phone'); } else { S.good(); go('facts'); } };
-
-// ---- reward ----
-function facts() {
-  const s = stop(); $('fPiece').textContent = t('piece', { n: st.i + 1 }); $('fName').textContent = t(s.name); $('fSword').innerHTML = `<g transform="translate(20 45)">${swordSVG(st.i + 1, st.i)}</g>`; setTimeout(() => cur === 'facts' && (S.clang(), buzz(70)), 600);
-  $('fList').innerHTML = s.facts.map(([k, f]) => `<div class="fact ${k === 'legend' ? 'l' : ''}"><b>${t('t_' + k)}</b><p>${f[st.lang]}</p></div>`).join(''); $('bOn').textContent = st.i === 8 ? t('finish') : t('onward');
-}
-$('bOn').onclick = () => { const s = stop(), i = st.i; st.i++; st.shown = 0; nav.origin(s); save(); if (i === 8) return go('end'); go(s.truce ? 'truce' : 'seek'); };
-function truce() { S.tune('sea'); } $('bRide').onclick = () => { wake(); go('seek'); };
-
-// ---- finale ----
-let posterBlob;
-async function end() {
-  st.done = true; save(); world.className = 'night'; if (stage) { stage.stop(); const s = SCENES.tizona(ctx); s.view = [0.4, 0.22]; stage.show(s); stage.zoom = 0.66; stage.points(stage.scale); stage.lift = 0.31; }
-  const w = st.hints + st.misses, rank = w <= 3 ? 0 : w <= 9 ? 1 : 2; $('eRank').textContent = UI.ranks[rank][st.lang];
-  $('eStats').innerHTML = [[clock(), t('time')], [w, t('helps')], [pics.size, t('shots')]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
-  posterBlob = await poster(UI.ranks[rank][st.lang]); const im = $('poster'); if (im.src) URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(posterBlob);
-}
-async function poster(rank) {
-  try { await Promise.all([document.fonts.load("600 60px 'Grenze Gotisch'"), document.fonts.load("500 30px 'Alegreya Sans'")]); } catch {}
-  const c = document.createElement('canvas'), W = c.width = 1200, H = c.height = 1960, x = c.getContext('2d'); x.fillStyle = '#2a0a13'; x.fillRect(0, 0, W, H); x.fillStyle = '#720e1f'; x.fillRect(0, 0, W, 330);
-  for (let i = 0; i < 16; i++) { x.fillStyle = '#8f1a2d'; x.beginPath(); x.roundRect(20 + i * 74, 318, 50, 12, 4); x.fill(); }
-  x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'; x.font = "600 190px 'Grenze Gotisch', serif"; x.fillText('Destierro', 56, 200); x.font = "500 38px 'Alegreya Sans', sans-serif"; x.fillStyle = '#f3d9c4'; x.fillText(`Burgos, ${new Date().toLocaleDateString(st.lang === 'es' ? 'es-ES' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. ${rank}, ${clock()}`, 60, 272);
-  for (let i = 0; i < 9; i++) { const X = 40 + (i % 3) * 380, Y = 370 + Math.floor(i / 3) * 500, w = 360, h = 420; x.fillStyle = '#45131f'; x.fillRect(X, Y, w, h); const b = pics.get(i); if (b) try { const im = await createImageBitmap(b), k = Math.max(w / im.width, h / (im.height * 0.87)); x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.drawImage(im, X + (w - im.width * k) / 2, Y + (h - im.height * 0.87 * k) / 2, im.width * k, im.height * k); x.restore(); } catch {} x.fillStyle = '#f6ede2'; x.font = "700 27px 'Alegreya Sans', sans-serif"; x.fillText(`${i + 1}. ${t(STOPS[i].name)}`, X, Y + h + 36, w); }
-  return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
-}
-$('bSave').onclick = async () => {
-  if (!posterBlob) return; const name = 'Destierro Burgos.jpg', f = new File([posterBlob], name, { type: 'image/jpeg' });
-  try { const d = await window.claude?.use?.('downloads'); if (d) { await d.save({ filename: name, data: posterBlob }); $('saveSay').textContent = t('saved'); return; } } catch { $('saveSay').textContent = t('noSave'); return; }
-  try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: 'Destierro' }); return; } } catch (e) { if (e.name === 'AbortError') return; }
-  if (window.claude) { $('saveSay').textContent = t('noSave'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(posterBlob); a.download = name; a.click(); $('saveSay').textContent = t('saved');
-};
-$('bAlbum').onclick = () => { const g = $('shots'); g.innerHTML = ''; if (!pics.size) g.textContent = t('noPh'); [...pics].sort((a, b) => a[0] - b[0]).forEach(([, b]) => { const i = new Image(); i.src = URL.createObjectURL(b); i.alt = ''; g.append(i); }); $('album').showModal(); };
-$('bClose').onclick = () => $('album').close();
-
-// ---- rehearsal walker ----
-if (demo) {
-  nav.startGPS = () => {}; nav.startSensors = async () => true; nav.gps = 'ok'; nav.src = 'gps'; nav.pos = { ...START, acc: 6 }; nav.heading = 0; let run = false;
-  const { move } = await import('./nav.js'); window.hunt = { nav, get st() { return st; }, stage, go, walk: (v) => { run = v; } };
-  setInterval(() => { if (!run || cur !== 'seek') return; const v = nav.to(stop()); nav.feedHeading(v.b + Math.sin(Date.now() / 700) * 14); nav.pos = { ...move(nav.pos, 6, v.b), acc: 6 }; nav.fire(); }, 60);
-}
-labels(); await loadPics(); go('home');
-if ('serviceWorker' in navigator && location.protocol === 'https:' && top === self && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.ready = 1;
-setTimeout(() => loadCathedral().catch(() => {}), 1500); // fetched early, while there is signal
+text($('pre'), PREAMBLE, $('prelisten')); if (st.seen.length) $('begin').textContent = `Continue at stop ${st.at + 1}`;
+if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.survey = { nav, map, open, go, STOPS, get church() { return church; }, ready: 1 };
