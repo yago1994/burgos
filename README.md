@@ -30,3 +30,7 @@ Plain HTML and JavaScript with no build step. Serve the folder over HTTPS, becau
 | `js/sound.js` | Synthesised sound |
 
 Photos and progress stay on the player's phone. `vendor/` holds three.js (MIT).
+
+## Credits
+
+The Cathedral is the brickwright model `creations/burgos` (11,310 pieces), baked by `tools/bake.py`. Its shaped parts come from the [LDraw.org Parts Library](https://library.ldraw.org/) (CC BY 2.0 / CC BY 4.0) and were simplified. LEGO is a trademark of the LEGO Group, which does not sponsor or endorse this project.

@@ -4,6 +4,7 @@ import { Nav, dist, bearing, turn } from './nav.js';
 import { Stage, stamp } from './stage.js';
 import { SCENES, title, sentry } from './scenes.js';
 import { S, wake, speak, quiet } from './sound.js';
+import { loadCathedral } from './cathedral.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'destierro.v1';
@@ -229,3 +230,4 @@ if (demo) {
 labels(); await loadPics(); go('home');
 if ('serviceWorker' in navigator && location.protocol === 'https:' && top === self && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.ready = 1;
+setTimeout(() => loadCathedral().catch(() => {}), 1500); // fetched early, while there is signal

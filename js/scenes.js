@@ -2,6 +2,7 @@
 // A scene is { group, h: height in studs, update(t, dt, cam), acts: [{ id, en, es, run }] }.
 // Scenes with world:true are laid out around the viewer in metres instead of on a base.
 import { THREE, Kit, C, PL, folk, walk, sword, horse, gallop, rider, plaque, part, pin, sparks } from './bricks.js';
+import { loadCathedral, buildCathedral } from './cathedral.js';
 
 const STONE = [C.tan, C.tan, C.cream, C.sand];
 const ROUGH = [C.gray, C.gray, C.steel, C.dark];
@@ -89,131 +90,48 @@ function oath(ctx) {
 }
 
 // ---- 2. Eight hundred years of building ------------------------------------------------
-const YEARS = [[0, 1221], [0.42, 1260], [0.6, 1300], [0.63, 1442], [0.76, 1458], [0.8, 1482], [0.86, 1539], [0.9, 1540], [1, 1568]];
-function yearAt(p) { for (let i = 1; i < YEARS.length; i++) if (p <= YEARS[i][0]) { const [a, y] = YEARS[i - 1], [b, z] = YEARS[i]; return Math.round(lerp(y, z, (p - a) / (b - a))); } return 1568; }
-export function cathedralKits() {
-  const k = new Kit({ allStuds: true });
-  const S = STONE;
-  // Nave and aisles, built from the apse (far end) towards the viewer.
-  const zt = (z) => 0.02 + (1 - (z + 40) / 40) * 0 + ((z + 40) / 34) * 0.16;
-  for (let z = -40; z < -6; z += 3) for (const s of [-1, 1]) {
-    k.wall(s < 0 ? -9 : 8, 0, z, 3, 6, S, { axis: 'z', t: zt(z), dt: 0.012, unit: 2 });
-    k.wall(s < 0 ? -5 : 4, 18, z, 3, 5, S, { axis: 'z', t: zt(z) + 0.1, dt: 0.012, unit: 2 });
-    if (((z + 40) / 3) % 2 === 0) {
-      k.b(s < 0 ? -10 : 9, 0, z + 1, 1, 24, 1, C.sand, { t: zt(z) + 0.06 });
-      k.b(s < 0 ? -10 : 9, 24, z + 1, 1, 5, 1, C.cream, { k: 'spike', t: zt(z) + 0.09 });
-      k.b(s < 0 ? -8.4 : 5.4, 23, z + 1.1, 3.6, 1.4, 0.8, C.sand, { tile: 1, rz: s * -0.5, t: zt(z) + 0.14 });
-      k.b(s < 0 ? -5.06 : 4.96, 21, z + 0.7, 0.1, 9, 1.4, '#5b8fd0', { glass: 1, t: zt(z) + 0.17 });
-      k.b(s < 0 ? -9.06 : 8.96, 5, z + 0.7, 0.1, 9, 1.4, '#c05b6a', { glass: 1, t: zt(z) + 0.1 });
-    }
-    k.b(s < 0 ? -8.5 : 5, 18, z, 3.5, 1, 3, C.orange, { tile: 1, t: zt(z) + 0.12 });
-  }
-  for (let z = -40; z < -6; z += 2) {
-    k.b(-5, 33, z, 5, 5, 2, C.orange, { k: 'slope', ry: 0, t: zt(z) + 0.2, tile: 1 }).ry = -Math.PI / 2;
-    const it = k.items.at(-1); it.w = 2; it.d = 5;
-    k.b(0, 33, z, 5, 5, 2, C.orange, { k: 'slope', t: zt(z) + 0.2, tile: 1 }).ry = Math.PI / 2;
-    const jt = k.items.at(-1); jt.w = 2; jt.d = 5;
-  }
-  // Transept.
-  for (const s of [-1, 1]) {
-    k.wall(s < 0 ? -15 : 9, 0, -27, 6, 12, S, { t: 0.2, dt: 0.012 }); k.wall(s < 0 ? -15 : 9, 0, -20, 6, 12, S, { t: 0.2, dt: 0.012 });
-    k.wall(s < 0 ? -15 : 14, 0, -26, 6, 13, S, { axis: 'z', t: 0.21, dt: 0.012 });
-    k.b(s < 0 ? -15 : 9, 36, -27, 6, 1, 8, C.orange, { tile: 1, t: 0.39 });
-    for (const z of [-27, -20]) k.b(s < 0 ? -15.3 : 14.3, 36, z, 1, 8, 1, C.cream, { k: 'spike', t: 0.4 });
-    k.b(s < 0 ? -15.1 : 15, 20, -24.5, 0.1, 9, 3, '#d9a520', { glass: 1, t: 0.4 });
-  }
-  // West front: two towers and the centre between them.
-  for (const s of [-1, 1]) {
-    const x0 = s < 0 ? -11 : 4, win = (a, n, c) => { const m = a + n / 2; return (c >= 9 && c <= 13 || c >= 16 && c <= 20) && Math.abs(m - 3.5) < 1.7; };
-    k.wall(x0, 0, 0, 7, 23, S, { t: 0.36, dt: 0.0095, unit: 2, skip: win }); k.wall(x0, 0, -6, 7, 23, S, { t: 0.36, dt: 0.0095, unit: 3, skip: win });
-    k.wall(x0, 0, -5, 5, 23, S, { axis: 'z', t: 0.365, dt: 0.0095, unit: 3 }); k.wall(x0 + 6, 0, -5, 5, 23, S, { axis: 'z', t: 0.365, dt: 0.0095, unit: 3 });
-    for (const [c, h] of [[9, 15], [16, 15]]) { k.b(x0 + 2, c * 3, -0.8, 3, h, 0.5, C.black, { tile: 1, t: 0.41 + c * 0.0095 }); k.b(x0 + 3.35, c * 3, -0.2, 0.3, h, 0.6, C.cream, { tile: 1, t: 0.42 + c * 0.0095 }); }
-    for (const c of [8, 15, 22]) k.b(x0 - 0.3, c * 3 + 2, -6.3, 7.6, 1, 7.6, C.cream, { tile: 1, t: 0.36 + c * 0.0098 });
-    for (const [dx, dz] of [[-.4, .4], [6.4, .4], [-.4, -6.4], [6.4, -6.4]]) {
-      k.b(x0 + dx, 0, dz, 1, 66, 1, C.sand, { tile: 1, t: 0.575 });
-      k.b(x0 + dx, 69, dz, 1, 9, 1, C.cream, { k: 'spike', t: 0.6 });
-    }
-    // Portal
-    k.b(x0 + 1.5, 0, 0.9, 4, 14, 0.4, C.black, { tile: 1, t: 0.39 }); for (const q of [-1, 1]) k.b(x0 + 3.5 + q * 1.1 - 1.4, 15.5, 1, 2.8, 1.6, 0.7, C.cream, { tile: 1, rz: -q * 0.75, t: 0.4 });
-    // Openwork spires
-    const cx = x0 + 3.5, cz = -2.5;
-    for (let L = 0; L < 12; L++) {
-      const R = 3 * (1 - L / 12.6), t = 0.635 + L * 0.0095;
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.39; k.b(cx + Math.cos(a) * R - 0.32, 70 + L * 4, cz + Math.sin(a) * R - 0.32, 0.64, 4, 0.64, L % 2 ? C.cream : C.tan, { k: 'cyl', t }); }
-      if (L % 2 === 0) k.b(cx - R - 0.35, 69.4 + L * 4, cz - R - 0.35, R * 2 + 0.7, 0.9, R * 2 + 0.7, C.sand, { k: 'cyl', t });
-    }
-    k.b(cx - 0.5, 117, cz - 0.5, 1, 6, 1, C.cream, { k: 'spike', t: 0.755 }); k.b(cx - 0.7, 116, cz - 0.7, 1.4, 2, 1.4, C.tan, { k: 'cyl', t: 0.752 });
-  }
-  k.wall(-4, 0, 0, 8, 17, S, { t: 0.365, dt: 0.0095, unit: 2, skip: (a, n, c) => c < 7 && Math.abs(a + n / 2 - 4) < 2.2 });
-  k.b(-2.4, 0, -0.5, 4.8, 20, 0.5, C.black, { tile: 1, t: 0.37 });
-  for (const q of [-1, 1]) for (let i = 0; i < 2; i++) k.b(q * 1.5 - 1.9, 21 + i * 1.6, 0.9 - i * 0.2, 3.8 + i * 0.5, 1.6, 0.8, i ? C.cream : C.sand, { tile: 1, rz: -q * 0.8, t: 0.44 });
-  // Rose window with its six-pointed star.
-  k.b(-3.1, 27.5, 0.75, 6.2, 15.5, 0.35, C.cream, { k: 'cyl', t: 0.51 }).rx = Math.PI / 2; Object.assign(k.items.at(-1), { h: 0.5, d: 6.2 });
-  k.b(-2.6, 28.8, 0.9, 5.2, 13, 0.4, '#24448c', { k: 'cyl', t: 0.515 }).rx = Math.PI / 2; Object.assign(k.items.at(-1), { h: 0.52, d: 5.2 });
-  for (let i = 0; i < 6; i++) k.b(-2.2 + (i < 3 ? 0 : 0) + Math.cos(i * 2.094 + (i < 3 ? 1.571 : -1.571) + Math.PI) * 1.12, 34.9, 1.35, 4.2, 0.9, 0.2, i < 3 ? C.yellow : C.gold, { tile: 1, t: 0.52 + i * 0.003, rz: i * 2.094 });
-  for (let i = 0; i < 6; i++) { const it = k.items[k.items.length - 6 + i], a = i * 2.094 + (i < 3 ? 1.571 : -1.571); it.x = Math.cos(a) * 1.1; it.y = 35.3 * PL + Math.sin(a) * 1.1; it.rz = a + Math.PI / 2; }
-  // Gallery of kings, balustrade and Virgin.
-  k.b(-4, 51, -0.2, 8, 1, 1.6, C.cream, { tile: 1, t: 0.55 });
-  for (let i = 0; i < 8; i++) { const x = -3.8 + i; k.b(x, 52, 0.4, 0.55, 4.5, 0.55, [C.gray, C.sand][i % 2], { k: 'cyl', t: 0.56 + i * 0.002 }); k.b(x + 0.03, 56.5, 0.43, 0.5, 1.25, 0.5, C.cream, { k: 'ball', t: 0.565 + i * 0.002 }); k.b(x + 0.06, 57.7, 0.46, 0.42, 0.7, 0.42, C.yellow, { k: 'cyl', t: 0.57 + i * 0.002 }); k.b(x + 0.62, 52, 0.5, 0.26, 8, 0.4, C.cream, { tile: 1, t: 0.56 }); }
-  k.b(-4, 60, -0.2, 8, 1.4, 1.4, C.cream, { tile: 1, t: 0.58 });
-  // Constable's chapel at the far end.
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.39, x = Math.cos(a) * 4.6, z = -45 + Math.sin(a) * 4.6; for (let c = 0; c < 9; c++) k.b(x - 1.7, c * 3, z - 0.5, 3.4, 3, 1, S[(i + c) % 4], { ry: -a + Math.PI / 2, t: 0.77 + c * 0.005 }); k.b(x - 0.5, 27, z - 0.5, 1, 12, 1, C.cream, { k: 'spike', t: 0.825 }); }
-  k.b(-4.5, 27, -49.5, 9, 6, 9, C.orange, { k: 'cone', t: 0.828 });
-
-  // The first lantern tower (which falls) and the one that replaced it.
-  const L1 = new Kit({ allStuds: true });
+const YEARS = [[0, 1221], [0.4, 1260], [0.6, 1300], [0.63, 1442], [0.76, 1458], [0.77, 1482], [0.86, 1539], [0.9, 1540], [0.968, 1568], [0.975, 1731], [1, 1736]];
+function yearAt(p) { for (let i = 1; i < YEARS.length; i++) if (p <= YEARS[i][0]) { const [a, y] = YEARS[i - 1], [b, z] = YEARS[i]; return Math.round(lerp(y, z, (p - a) / (b - a))); } return 1736; }
+function cathedral(ctx) {
+  const S = STONE, g = new THREE.Group(), inner = new THREE.Group(); inner.scale.setScalar(0.79); inner.position.set(0, 0, -14); g.add(inner);
+  // The smaller church that stood here first, and the lantern tower that fell.
+  const old = new Kit();
+  old.wall(-3, 0, -30, 6, 5, ROUGH); old.wall(-3, 0, -20, 6, 5, ROUGH, { skip: (a, n, c) => c < 3 && Math.abs(a + n / 2 - 3) < 1 }); old.wall(-3, 0, -29, 9, 5, ROUGH, { axis: 'z' }); old.wall(2, 0, -29, 9, 5, ROUGH, { axis: 'z' });
+  old.b(-3.4, 15, -30.4, 6.8, 6, 11, C.brown, { k: 'slope' }); old.b(-1, 15, -20.8, 2, 14, 2, C.gray);
+  const og = old.build(); og.scale.setScalar(2); og.position.set(0.5, 1.2, 62);
+  const L1 = new Kit();
   L1.wall(-4, 33, -28, 8, 8, S, { t: 0.79, dt: 0.006 }); L1.wall(-4, 33, -21, 8, 8, S, { t: 0.79, dt: 0.006 });
   L1.wall(-4, 33, -27, 6, 8, S, { axis: 'z', t: 0.79, dt: 0.006 }); L1.wall(3, 33, -27, 6, 8, S, { axis: 'z', t: 0.79, dt: 0.006 });
   for (const x of [-4, 3]) for (const z of [-28, -21]) L1.b(x, 57, z, 1, 10, 1, C.cream, { k: 'spike', t: 0.84 });
-  L1.b(-3.5, 57, -27.5, 7, 7, 7, C.orange, { k: 'cone', t: 0.842 });
-  const L2 = new Kit({ allStuds: true });
-  for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4 + 0.39, x = Math.cos(a) * 4.3, z = -24 + Math.sin(a) * 4.3;
-    for (let c = 0; c < 10; c++) if (c < 3 || c > 6 || true) L2.b(x - 1.6, 33 + c * 3, z - 0.45, 3.2, 3, 0.9, c > 2 && c < 7 ? C.cream : S[(i + c) % 4], { ry: -a + Math.PI / 2, t: 0.905 + c * 0.006 });
-    L2.b(x * 1.12 - 0.5, 42, z + Math.sin(a) * 0.5 - 0.45, 1.1, 12, 0.3, '#6b9bd8', { glass: 1, ry: -a + Math.PI / 2, t: 0.95 });
-    const q = a + Math.PI / 8, px = Math.cos(q) * 5, pz = -24 + Math.sin(q) * 5;
-    L2.b(px - 0.5, 33, pz - 0.5, 1, 34, 1, C.sand, { k: 'cyl', t: 0.94 }); L2.b(px - 0.55, 67, pz - 0.55, 1.1, 14, 1.1, C.cream, { k: 'spike', t: 0.97 + i * 0.002 });
-  }
-  L2.b(-3.6, 63, -27.6, 7.2, 4, 7.2, C.cream, { k: 'cyl', t: 0.965 });
-  for (const [x, z] of [[-6, -30], [5, -30], [-6, -19], [5, -19]]) { L2.b(x, 24, z, 1.4, 36, 1.4, C.tan, { k: 'cyl', t: 0.935 }); L2.b(x - 0.1, 60, z - 0.1, 1.6, 12, 1.6, C.cream, { k: 'spike', t: 0.985 }); }
-  return { k, L1, L2 };
-}
-function cathedral(ctx) {
-  const g = new THREE.Group(), inner = new THREE.Group(), { k, L1, L2 } = cathedralKits();
-  inner.position.z = 18; g.add(inner);
-  const old = new Kit(); // the smaller church that stood here first
-  old.wall(-3, 0, -30, 6, 5, ROUGH); old.wall(-3, 0, -20, 6, 5, ROUGH, { skip: (a, n, c) => c < 3 && Math.abs(a + n / 2 - 3) < 1 }); old.wall(-3, 0, -29, 9, 5, ROUGH, { axis: 'z' }); old.wall(2, 0, -29, 9, 5, ROUGH, { axis: 'z' });
-  old.b(-3.4, 15, -30.4, 6.8, 6, 11, C.brown, { k: 'slope' }); old.b(-1, 15, -20.8, 2, 14, 2, C.gray);
-  inner.add(k.build(), L1.build(), L2.build(), old.build());
-  g.add(base(40, 72, C.dark, -20, -34));
-  const text = plaque('PULCHRA · ES · ET · DECORA', { h: 1, bg: null, fg: '#3a1a08', font: "700 64px 'Grenze Gotisch', serif" }); text.position.set(0, 24.35, 1.32); text.scale.setScalar(7.6 / text.userData.w);
-  const year = plaque('1221', { h: 5, bg: C.wine }); year.position.set(0, 5, 26);
-  const dust = sparks(160, '#d9cbb0', 1.6), masons = [0, 1, 2, 3].map((i) => { const f = folk({ torso: [C.red, C.blue, C.green, C.yellow][i], hat: i % 2 ? 'cap' : 'hair' }); f.scale.setScalar(0.75); g.add(f); return f; });
-  inner.add(text, dust); g.add(year);
+  L1.b(-3.5, 57, -27.5, 7, 7, 7, '#91501c', { k: 'cone', t: 0.842 });
+  const lg = L1.build(); lg.scale.setScalar(1.35); lg.position.set(0.5, 27.4 - 13.2 * 1.35, 0.5 + 24 * 1.35);
+  const dust = sparks(160, '#d9cbb0', 1.6), masons = [0, 1, 2, 3].map((i) => { const f = folk({ torso: [C.red, C.blue, C.green, C.yellow][i], hat: i % 2 ? 'cap' : 'hair' }); f.scale.setScalar(0.62); inner.add(f); return f; });
+  inner.add(og, lg, dust);
+  let big = null; loadCathedral().then((d) => { big = buildCathedral(d); big.set(Math.max(0, shown)); inner.add(big.group); }).catch(() => ctx.cap({ en: 'The Cathedral could not be downloaded. Go back and try again with signal.', es: 'No se ha podido descargar la Catedral. Vuelve atrás e inténtalo con cobertura.' }));
   let p = 0, play = false, shown = -1, wall = 0, fell = false, falling = 0, lastTick = 0;
   const set = (np, scrub) => {
-    if (Math.abs(np - shown) < 0.0004) return; const fwd = np > shown; shown = np;
-    k.progress(np, { span: 0.02, drop: 9 });
+    if (Math.abs(np - shown) < 0.0002) return; const fwd = np > shown; shown = np;
+    big?.set(np);
     old.progress(np < 0.02 ? 1 : 0, { span: 0.5 });
-    if (!falling) { for (const it of L1.items) { it.v = null; it.rot.identity(); it.t0 ??= it.t; it.t = np >= 0.862 ? 9 : it.t0; } L1.progress(np, { span: 0.02 }); }
-    L2.progress(np, { span: 0.02 });
-    text.visible = np > 0.59;
-    const y = yearAt(np); if (y !== wall) { wall = y; year.material.map.dispose(); const n = plaque(String(y), { h: 5, bg: C.wine }); year.geometry.dispose(); year.geometry = n.geometry; year.material = n.material; ctx.year?.(y); }
+    if (!falling && (np > 0.77 && np < 0.88 || L1.items[0].show)) { for (const it of L1.items) { it.v = null; it.rot.identity(); it.t0 ??= it.t; it.t = np >= 0.862 ? 9 : it.t0; } L1.progress(np, { span: 0.02 }); }
+    const y = yearAt(np); if (y !== wall) { wall = y; ctx.year?.(y); }
     if (fwd && !scrub && performance.now() - lastTick > 70) { lastTick = performance.now(); ctx.s.click(); }
   };
-  set(0);
+  for (const it of L1.items) it.show = 1; set(0);
   return {
-    group: g, h: 50, w: 50, view: [0.34, 0.14], scrub: { get: () => p, set: (v) => { play = false; falling = 0; fell = v > 0.862; p = v; set(v, true); } },
+    group: g, h: 52, w: 50, view: [0.3, 0.16], scrub: { get: () => p, set: (v) => { play = false; falling = 0; fell = v > 0.862; p = v; set(v, true); } },
     acts: [{ id: 'build', en: ['Build it'], es: ['Constrúyela'], n: 1, again: 1, run() { if (p >= 1) { p = 0; fell = false; } play = true; ctx.s.tune('build'); } }],
+    get ready() { return !!big; },
     update(t, dt) {
-      if (play && !falling) {
-        p = Math.min(1, p + dt / 26);
-        if (p >= 0.862 && !fell) { p = 0.862; fell = true; falling = 3; L1.burst([0, 16, -24], 9); ctx.s.boom(0.7); dust.userData.emit(0, 18, -24, 150, 11, 0.8); ctx.cap({ en: '1539. One March night the lantern tower collapses.', es: '1539. Una noche de marzo se hunde el cimborrio.' }); }
-        if (p >= 1) { play = false; ctx.done('build'); ctx.s.bell(); ctx.cap({ en: '1568. A new lantern, and the skyline you know.', es: '1568. Cimborrio nuevo y la silueta que conoces.' }); }
+      if (play && !falling && big) {
+        p = Math.min(1, p + dt / 28);
+        if (p >= 0.862 && !fell) { p = 0.862; fell = true; falling = 3; L1.burst([0, 16, -24], 9); ctx.s.boom(0.7); dust.userData.emit(0, 34, 0, 150, 13, 0.8); ctx.cap({ en: '1539. One March night the lantern tower collapses.', es: '1539. Una noche de marzo se hunde el cimborrio.' }); }
+        if (p >= 0.968 && wall < 1731 && !play.said) { play = { said: 1 }; ctx.cap({ en: '1568. A new lantern, and the skyline you know.', es: '1568. Cimborrio nuevo y la silueta que conoces.' }); }
+        if (p >= 1) { play = false; ctx.done('build'); ctx.s.bell(); }
       }
       if (falling) { falling -= dt; L1.step(dt); if (falling <= 0) { falling = 0; for (const it of L1.items) it.show = 0; L1.flush(); } }
       set(p); dust.userData.step(dt, 2);
-      masons.forEach((f, i) => { const a = t * 0.25 + i * 1.6, x = Math.sin(a) * 15; f.position.set(x, 0, 21 + (i % 2) * 2.4); f.rotation.y = Math.cos(a) > 0 ? 1.57 : -1.57; walk(f, t * 6 + i, 0.5); });
+      masons.forEach((f, i) => { const a = t * 0.25 + i * 1.6, x = Math.sin(a) * 9; f.position.set(x, 2, 47 + (i % 2) * 1.8); f.rotation.y = Math.cos(a) > 0 ? 1.57 : -1.57; walk(f, t * 6 + i, 0.5); });
     },
   };
 }

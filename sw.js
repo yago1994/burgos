@@ -1,5 +1,5 @@
 // Keeps the whole game on the phone, so a dead spot in the old town does not stop it.
-const V = 'destierro-1', FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vendor/three.module.min.js', ...['app', 'bricks', 'nav', 'scenes', 'sound', 'stage', 'story'].map((f) => `js/${f}.js`)];
+const V = 'destierro-2', FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vendor/three.module.min.js', ...['app', 'bricks', 'cathedral', 'nav', 'scenes', 'sound', 'stage', 'story'].map((f) => `js/${f}.js`), 'js/cathedral.json'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('destierro-') && n !== V).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
