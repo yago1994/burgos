@@ -19,6 +19,9 @@ Everything is outdoors and free. No build step and no server: plain ES modules, 
 | `js/stage.js`, `js/window.js` | Camera view and the old photograph standing in it |
 | `tools/` | How the Cathedral was baked from brickwright |
 
+## For whoever works on this next
+Read `handover/HANDOVER_EN.md` or `handover/HANDOVER_ES.md` first. They cover the owner's direction, the new starting point, audio, music and visual polish.
+
 ## Credits
 - Map: *Plano de Burgos*, Depósito de la Guerra, 1877. Bibliothèque nationale de France, public domain.
 - Pictures: Juan Laurent, Joaquim Morelló, Braun and Hogenberg, and others, public domain or no known restrictions, credited in the app. From Wikimedia Commons, the Rijksmuseum, the National Gallery of Art Library, Cornell University Library and AFCEC.
