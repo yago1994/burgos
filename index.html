@@ -11,7 +11,7 @@ h1,h2,h3{font-family:'Abril Fatface',Georgia,serif;font-weight:400;line-height:1
 button,.ui{font:600 16px/1.25 'Source Sans 3',system-ui,sans-serif}
 button{color:var(--ink);background:var(--sheet);border:1.5px solid var(--ink);border-radius:4px;min-height:48px;padding:10px 15px;cursor:pointer}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .go{background:var(--red);border-color:var(--red);color:#fff;font-size:17px;min-height:54px}
-.view{position:fixed;inset:0}.view canvas,.view video{position:absolute;inset:0;width:100%;height:100%}
+.view{position:fixed;inset:0}.view>canvas,.view>video{position:absolute;inset:0;width:100%;height:100%}
 .top{position:absolute;top:0;left:0;right:0;padding:var(--t) 12px 0;display:flex;gap:8px;justify-content:space-between;align-items:flex-start;pointer-events:none}.top>*{pointer-events:auto}
 .sheet{position:absolute;left:0;right:0;bottom:0;margin:auto;max-width:640px;background:var(--sheet);padding:16px 18px var(--b);box-shadow:0 -1px 0 var(--ink),0 -10px 30px #0003}
 .row{display:flex;gap:10px}.row>*{flex:1}
@@ -19,7 +19,7 @@ button{color:var(--ink);background:var(--sheet);border:1.5px solid var(--ink);bo
 #card .leg{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:baseline}#card .yr{font:400 40px/1 'Abril Fatface',serif;color:var(--red);font-variant-numeric:lining-nums}#card h2{font-size:23px}#card .at{grid-column:2;color:var(--soft)}
 #card .far{margin:10px 0 12px;font-weight:600}
 /* opening */
-#open{overflow-y:auto;background:var(--sheet);display:none}#open.on{display:block}#open .in{max-width:640px;margin:auto;padding:0 20px var(--b)}#open .plate{height:min(46vh,380px);margin:0 -20px;background:var(--paper) url(old/map.jpg) 43% 56%/1350px auto;border-bottom:1.5px solid var(--ink)}#open h1{font-size:clamp(46px,13vw,76px);margin:24px 0 4px}#open .sub{font:600 18px/1.4 'Source Sans 3',sans-serif;color:var(--soft);margin-bottom:20px}#pre p+p{margin-top:14px}#open .row{margin:24px 0 10px}#open footer{border-top:1px solid var(--line);margin-top:28px;padding-top:14px;color:var(--soft);font:400 15px/1.5 'Source Sans 3',sans-serif}
+#open{overflow-y:auto;background:var(--sheet);display:none}#open.on{display:block}#open .in{max-width:640px;margin:auto;padding:0 20px var(--b)}#open .plate{height:min(46vh,380px);margin:0 -20px;background:var(--paper) url(old/map.jpg) 32% 56%/1660px auto;border-bottom:1.5px solid var(--ink)}#open h1{font-size:clamp(46px,13vw,76px);margin:24px 0 4px}#open .sub{font:600 18px/1.4 'Source Sans 3',sans-serif;color:var(--soft);margin-bottom:20px}#pre p+p{margin-top:14px}#open .row{margin:24px 0 10px}#open footer{border-top:1px solid var(--line);margin-top:28px;padding-top:14px;color:var(--soft);font:400 15px/1.5 'Source Sans 3',sans-serif}
 /* stop */
 #stop{background:var(--sheet);overflow-y:auto;-webkit-overflow-scrolling:touch}#stop .in{max-width:640px;margin:auto;padding-bottom:calc(var(--b) + 84px)}
 .hero{position:relative;background:var(--paper);display:block;width:100%;padding:0;border:0;border-bottom:1.5px solid var(--ink);border-radius:0;overflow:hidden}.hero img,.hero canvas{display:block;width:100%;height:min(46vh,400px);object-fit:cover;object-position:50% 40%}.hero span{position:absolute;left:12px;bottom:12px;background:var(--sheet);padding:8px 12px;border-radius:4px;border:1.5px solid var(--ink)}
@@ -34,7 +34,7 @@ button{color:var(--ink);background:var(--sheet);border:1.5px solid var(--ink);bo
 #more button{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;width:100%;text-align:left;padding:0 14px 0 0;overflow:hidden;margin-bottom:14px}#more img{width:96px;height:72px;object-fit:cover;display:block}
 /* picture */
 #pic{background:#1d1c1e}#pzone{position:absolute;inset:0;touch-action:none;overflow:hidden}#pzone img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none}.dot{position:absolute;width:44px;height:44px;margin:-22px;min-height:0;padding:0;background:none;border:0}.dot::before{content:'';position:absolute;inset:9px;border-radius:50%;background:#fffdf6d9;border:3px solid var(--red)}.dot.on::before{background:var(--red);border-color:#fff}
-#pic h2{font-size:24px;margin-bottom:4px}#pic .cr{font:400 14.5px/1.4 'Source Sans 3',sans-serif;color:var(--soft);margin:10px 0 12px}
+#pic .sheet{max-height:55%;overflow-y:auto}#pic h2{font-size:24px;margin-bottom:4px}#pic .cr{font:400 14.5px/1.4 'Source Sans 3',sans-serif;color:var(--soft);margin:10px 0 12px}
 /* camera */
 #ar{background:#24303a}#ar video{object-fit:cover}#ar .yr{position:absolute;left:0;right:0;top:calc(var(--t) + 54px);text-align:center;font:400 54px/1 'Abril Fatface',serif;color:#fff;text-shadow:0 1px 8px #000,0 0 2px #000;pointer-events:none;font-variant-numeric:lining-nums}
 input[type=range]{width:100%;height:40px;accent-color:var(--red);margin:0}.ends{display:flex;justify-content:space-between;color:var(--soft);margin-bottom:-4px}
@@ -42,16 +42,88 @@ input[type=range]{width:100%;height:40px;accent-color:var(--red);margin:0}.ends{
 #church{background:#aebfc7}#church .sheet{padding-top:12px}.top button{white-space:nowrap}.top .row>*{flex:none}#parts{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 12px;padding:2px 18px;scrollbar-width:none}#parts button{flex:none;min-height:44px;padding:8px 13px}#parts .on{background:var(--ink);color:#fff}#church h2{font-size:25px}#church .when{color:var(--red);margin:2px 0 6px}#ctext{font-size:16.5px;line-height:1.45;max-height:25vh;overflow-y:auto}#cyear{font:400 34px/48px 'Abril Fatface',serif;font-variant-numeric:lining-nums}#church .tl{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
 .tag{position:absolute;transform:translate(-50%,-50%);background:#fffdf6e6;border:1.5px solid var(--ink);border-radius:50%;width:34px;height:34px;min-height:0;padding:0;font-size:15px}.tag.on{background:var(--red);color:#fff;border-color:#fff}
 #toast{position:fixed;left:16px;right:16px;top:calc(var(--t) + 58px);max-width:520px;margin:auto;background:var(--ink);color:#fff;padding:13px 16px;border-radius:4px;z-index:9}
+#languages{margin:14px 0;display:flex;gap:6px;flex-wrap:wrap}
+#languages [aria-pressed=true]{color:var(--sheet);background:var(--ink)}
+#languages button{min-height:44px}
+#pre .on{background:#ffdf91;color:#242326}
+#pre .s{scroll-margin:80px}
+#map .top button{padding-inline:10px}
+#open .in h1{overflow-wrap:anywhere}
+@media(max-width:395px){#map .top button{padding-inline:7px;font-size:15px}.top .row{gap:4px}}
+
+#languagesStop{display:flex;align-items:center;justify-content:space-between;margin:0 0 16px;gap:8px;flex-wrap:wrap}
+#languagesStop .langs{display:flex;gap:4px}#languagesStop button{min-height:44px;padding:8px 12px}
+#languagesStop [aria-pressed=true]{color:var(--sheet);background:var(--ink)}
+#sound[aria-pressed=true]::before{content:'✓ ';font-weight:bold}
+#recordings{font-weight:400;color:var(--soft);margin:0 0 18px}
+#recordings summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px}
+#recordings summary::before{content:'+'}#recordings[open] summary::before{content:'−'}
+#recordings label{display:block;margin:12px 0}#recordings input{display:block;max-width:100%;margin-top:5px}
+#stop .hero img{height:clamp(170px,33vh,340px);object-position:44% 51%}
+#stop .body{padding-top:14px}
+#stop .listen{position:sticky;top:0;z-index:1;background:var(--sheet);margin:8px 0;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#stop .listen #listen{background:var(--red);border-color:var(--red);color:white;min-width:105px}
+#stop .listen #sound{flex:1;padding:8px 9px}
+#stop #mins{width:100%;font-size:14px}
+#stop #more{margin-top:20px}
+#nearby{border-block:1px solid var(--line);margin:24px 0 16px;padding:14px 0}
+#stop #nearby h3{margin:0 0 8px}#stop #posters{margin-top:14px}
+#sound[aria-pressed=false]::before{content:'○ ';font-weight:bold}
+#recordings[open]{border-bottom:1px solid var(--line)}
+#recordings input{min-height:44px;width:100%;accent-color:var(--red)}
+#stop .dock{z-index:2}
+#stop h1{font-size:clamp(29px,7vw,37px)}
+#stop .yr{font-size:56px}
+#stop #story{padding-top:8px}
+#stop .s{scroll-margin:135px 0 100px}
+#stop .hero span{max-width:calc(100% - 24px)}
+#stop .dock{background:var(--sheet);border-top:1px solid var(--line)}
+#stop .dock button{padding-inline:10px}
+#stop .dock .go{white-space:nowrap}
+#sample,#introSound{width:100%;margin-bottom:10px}#introSound[aria-pressed=true]::before{content:"✓ "}
+#map[aria-hidden=true]{visibility:hidden}
+@media (prefers-reduced-motion:no-preference){
+  #stop.enter .yr{animation:arrive .65s ease-out both}
+  #stop.enter .hero{animation:print .55s ease-out both}
+}
+@keyframes arrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes print{from{opacity:.55}to{opacity:1}}
+@media(max-width:390px){#map .top{padding-inline:8px;gap:5px}#map .top button{padding-inline:10px}#map .top .row{gap:5px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+html.dim{--sheet:#262421;--ink:#f4ead7;--line:#75695a;--red:#992a36;--soft:#decfb9;--blue:#94cafa;--paper:#39342d}
+.dim #sheet,.dim .plate,.dim #hero,.dim #pimg{filter:brightness(.63)}
+.dim #stop .yr,.dim #card .yr,.dim #church .when{color:#ffac9e}
+.dim #story .s.on,.dim .sure{background:#584327;box-shadow:none}
+.dim .dock{background:var(--sheet)}.dim #parts .on,.dim #toast{color:#242326}.dim .hero span{color:var(--ink)}
+.dim .tag{background:var(--sheet)}.dim .tag.on{background:var(--red)}
+#church.compact :is(#parts,#cn,#cw,#ctext){display:none}
+#church .sheet{max-height:54%;overflow:auto}
+#church .top button{padding-inline:8px;font-size:15px}
+#rights a{color:var(--blue)}
+#pic .row button,#ar .row button{padding-inline:6px;white-space:normal}
 </style></head><body>
 <main>
 <section class="view" id="map"><canvas id="sheet" aria-label="Map of Burgos from 1877 with the walking route"></canvas>
 <div class="top"><button id="about">About</button><div class="row"><button id="whole">Route</button><button id="follow">Follow me</button></div></div>
 <div class="sheet" id="card"><div class="leg"><span class="yr" id="cy"></span><h2 id="ct"></h2><p class="at ui" id="ca"></p></div><p class="far ui" id="far" role="status"></p><div class="row"><button id="find">Show the way</button><button class="go" id="here">Open this stop</button></div></div></section>
-<section class="view" id="stop" hidden><div class="in"><button class="hero" id="hero"></button><div class="body"><p class="yr" id="sy"></p><h1 id="st"></h1><p class="at ui" id="sa"></p><div class="listen"><button id="listen">Listen</button><span class="ui" id="mins"></span></div><div id="more" hidden></div><button class="go big" id="model" hidden>Explore the Cathedral in 3D</button><div id="story"></div><button class="big" id="hold" hidden>Hold the old picture up to the real place</button><h3>Look closely</h3><ul id="look"></ul><div class="sure"><b>How sure are we?</b> <span id="sure"></span></div><div id="src"></div></div></div><div class="dock"><button id="tomap">Map</button><button class="go" id="next">Next stop</button></div></section>
-<section class="view" id="pic" hidden><div id="pzone"><img id="pimg" alt=""></div><div class="top"><button id="pback">Back</button></div><div class="sheet"><h2 id="pt"></h2><p id="px"></p><p class="cr" id="pc"></p><div class="row"><button id="pnext">Next detail</button><button class="go" id="phold">Hold it up here</button></div></div></section>
+<section class="view" id="stop" hidden><div class="in"><button class="hero" id="hero"></button><div class="body">
+<div id="languagesStop" class="ui" hidden>
+  <div class="langs" role="group" aria-label="Idioma / Language"><button lang="es" id="es">Español</button><button lang="en" id="en">English</button></div>
+  <button id="dim" aria-pressed="false">Night</button>
+</div>
+<p class="yr" id="sy"></p><h1 id="st"></h1><p class="at ui" id="sa"></p><div class="listen"><button id="listen">Listen</button><button id="sound" hidden aria-pressed="false">Music &amp; ambience</button><span class="ui" id="mins"></span></div><button class="go big" id="model" hidden>Explore the Cathedral in 3D</button><details id="recordings" hidden class="ui">
+<summary id="loadLabel">Adjust sound</summary>
+<label><span id="organLabel">Organ</span><input type="range" min="0" max="100" value="80" data-track="organ"></label>
+<label><span id="riverLabel">River and footsteps</span><input type="range" min="0" max="100" value="65" data-track="river"></label>
+</details><div id="story"></div>
+<aside id="nearby" hidden>
+  <h3 id="nearbyTitle"></h3><p id="nearbyText"></p>
+  <button class="big" id="posters"></button>
+</aside><div id="more" hidden></div>
+<button class="big" id="hold" hidden>Hold the old picture up to the real place</button><h3 id="lookTitle">Look closely</h3><ul id="look"></ul><div class="sure"><b id="sureTitle">How sure are we?</b> <span id="sure"></span></div><div id="src"></div></div></div><div class="dock"><button id="tomap">Map</button><button class="go" id="next">Next stop</button></div></section>
+<section class="view" id="pic" hidden><div id="pzone"><img id="pimg" alt=""></div><div class="top"><button id="pback">Back</button><button id="pfit">Full picture</button></div><div class="sheet"><h2 id="pt"></h2><p id="px"></p><p class="cr" id="pc"></p><p id="rights" class="cr" hidden><a id="original" target="_blank" rel="noopener"></a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p><div class="row"><button id="pnext">Next detail</button><button class="go" id="phold">Hold it up here</button></div></div></section>
 <section class="view" id="ar" hidden><video id="feed" playsinline muted hidden></video><canvas id="gl"></canvas><div class="top"><button id="aback">Back</button><button id="place">Place again</button></div><p class="yr" id="ay"></p><div class="sheet"><p class="ui" id="amsg" role="status"></p><div class="ends ui"><span>Today</span><span id="athen"></span></div><input type="range" id="wipe" min="0" max="1" step="0.002" value="1" aria-label="Slide between today and the old photograph"><div class="ends ui"><span>See through</span><span>Solid</span></div><input type="range" id="fade" min="0.25" max="1" step="0.01" value="0.85" aria-label="How solid the old photograph is"><button class="go" id="shoot" style="width:100%;margin-top:6px">Take the picture</button></div></section>
-<section class="view" id="church" hidden><canvas id="ccanvas"></canvas><div id="tags"></div><div class="top"><button id="cback">Back</button><button id="cpan">Move</button></div><div class="sheet"><div id="parts"></div><h2 id="cn"></h2><p class="when ui" id="cw"></p><p id="ctext"></p><div class="tl"><span id="cyear">1736</span><input type="range" id="ctime" min="0" max="1" step="0.001" value="1" aria-label="Year of building"><button id="cplay">Build it</button></div></div></section>
-<section class="view on" id="open"><div class="in"><div class="plate"></div><h1>The Burgos Survey</h1><p class="sub">Eleven centuries on foot. 27 stops, about 7 km.</p><div id="pre"></div><div class="row"><button id="prelisten">Listen</button><button class="go" id="begin">Begin the walk</button></div><footer><p>Map: Plano de Burgos, surveyed by officers of the army staff and published by the Depósito de la Guerra in 1877. Bibliothèque nationale de France, public domain. Old photographs are credited with each picture and come from Wikimedia Commons.</p><p style="margin-top:10px">Positions and walking paths: OpenStreetMap contributors, ODbL. Cathedral model: brickwright, with parts from the LDraw.org Parts Library, CC BY. LEGO is a trademark of the LEGO Group, which does not sponsor this.</p><p style="margin-top:10px">The idea of historians who go and look for themselves was prompted by the novels of Jodi Taylor. The people, places and words here are our own.</p></footer></div></section>
+<section class="view" id="church" hidden><canvas id="ccanvas"></canvas><div id="tags"></div><div class="top"><button id="cback">Back</button><button id="collapse" aria-expanded="true">Details</button><button id="cpan">Move</button></div><div class="sheet"><div id="parts"></div><h2 id="cn"></h2><p class="when ui" id="cw"></p><p id="ctext"></p><div class="tl"><span id="cyear">1736</span><input type="range" id="ctime" min="0" max="1" step="0.001" value="1" aria-label="Year of building"><button id="cplay">Build it</button></div></div></section>
+<section class="view on" id="open"><div class="in"><div class="plate"></div><div id="languages"><button id="startEs" lang="es">Español</button><button id="startEn" lang="en">English</button><button id="startDim">Night</button></div><h1>The Burgos Survey</h1><p class="sub">Eleven centuries on foot. 27 stops, about 8 km. Start at the flag by Jesuitas.</p><div id="pre"></div><div class="row"><button id="prelisten">Listen</button><button class="go" id="begin">Begin the walk</button></div><button id="introSound" aria-pressed="true">Ambience</button><button id="sample" hidden>Santa María · Español / English</button><footer lang="en"><p>Map: Plano de Burgos, surveyed by officers of the army staff and published by the Depósito de la Guerra in 1877. Bibliothèque nationale de France, public domain. Old photographs are credited with each picture and come from Wikimedia Commons. The two 1979 views by LBM1948 are shown at reduced file size under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p><p style="margin-top:10px">Positions and walking paths: OpenStreetMap contributors, ODbL. Cathedral model: brickwright, with parts from the LDraw.org Parts Library, CC BY. LEGO is a trademark of the LEGO Group, which does not sponsor this.</p><p style="margin-top:10px">The idea of historians who go and look for themselves was prompted by the novels of Jodi Taylor. The people, places and words here are our own.</p><p style="margin-top:10px">Synthetic narration by Kokoro v1.0 (Apache 2.0), with Dora in Spanish and George in English. Original music and reconstructed soundscapes created for this walk. No historical recording was used. When recordings are unavailable, the device reads the text aloud.</p></footer><footer lang="es" hidden><p>Plano: Plano de Burgos, levantado por oficiales del Estado Mayor del Ejército y publicado por el Depósito de la Guerra en 1877. Bibliothèque nationale de France, dominio público. Las fotografías antiguas llevan su crédito junto a cada imagen y proceden de Wikimedia Commons. Las dos vistas de 1979, de LBM1948, se muestran en tamaño reducido con licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p><p style="margin-top:10px">Posiciones y recorridos: colaboradores de OpenStreetMap, ODbL. Maqueta de la Catedral: brickwright, con piezas de la LDraw.org Parts Library, CC BY. LEGO es una marca de The LEGO Group, que no patrocina este paseo.</p><p style="margin-top:10px">La idea de unos historiadores que viajan para verlo con sus propios ojos nació de las novelas de Jodi Taylor. Las personas, los lugares y las palabras de este paseo son nuestros.</p><p style="margin-top:10px">Narración sintética con Kokoro v1.0 (Apache 2.0): Dora en español y George en inglés. La música y los ambientes se han creado para este paseo. No se ha usado ninguna grabación histórica. Si falta una grabación, el dispositivo lee el texto en voz alta.</p></footer></div></section>
 </main><div id="toast" class="ui" role="status" hidden></div>
 <script type="module" src="js/app.js"></script></body></html>
