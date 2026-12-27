@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Destierro</title>
+<meta name="claude:search" content="Destierro is a walking scavenger hunt for phones, set in Burgos and themed on the exile of El Cid. A compass points to nine secret stops, and at each one players answer a question about the stone, watch a brick-built animated scene over the camera and take a photo. Dark wine-red look with toy bricks, in English and Spanish. Also known as a treasure hunt, gymkana or AR city game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2a0a13">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Destierro">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* One look in every theme: wine-dark night, limestone text, toy-brick yellow for whatever you press next. */
+:root{color-scheme:dark;--bg:#2a0a13;--panel:#45131f;--line:#71293a;--ink:#f6ede2;--soft:#dcb9b4;--go:#fac80a;--goink:#26120a;--ok:#74d6c2;--no:#ff8f76;--t:max(14px,env(safe-area-inset-top,0px));--b:max(16px,env(safe-area-inset-bottom,0px))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 'Alegreya Sans',system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:'Grenze Gotisch','Alegreya Sans',serif;font-weight:600;line-height:1;margin:0;text-wrap:balance}
+h1{font-size:clamp(64px,20vw,112px)}h2{font-size:clamp(38px,10.5vw,52px)}h3{font-size:25px}
+p{margin:0;text-wrap:pretty}
+button,.btn{font:700 18px/1.15 'Alegreya Sans',system-ui,sans-serif;color:var(--ink);background:var(--panel);border:0;border-radius:8px;min-height:50px;padding:12px 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+button:active{transform:translateY(2px)}
+.go{position:relative;background:var(--go);color:var(--goink);min-height:58px;width:100%;margin-top:7px;box-shadow:0 5px 0 #b98f00}
+.go::before{content:'';position:absolute;left:16px;right:16px;top:-6px;height:6px;background:repeating-linear-gradient(90deg,var(--go) 0 20px,transparent 20px 38px)}
+.quiet{background:none;color:var(--soft);min-height:44px;padding:8px 12px;font-weight:500;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{position:fixed;inset:0;max-width:620px;margin:auto}
+.s{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--t) 20px var(--b);display:flex;flex-direction:column;gap:16px}
+#world{position:fixed;inset:0}#world canvas,#world video,#world img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#world.night{background:linear-gradient(#17050b,#54182a 72%,#7a2a35)}
+</style>
+</head>
+<body>
+<div id="world" class="night"><video id="feed" playsinline muted hidden></video><img id="still" alt="" hidden><canvas id="gl"></canvas></div>
+<main>
+
+<style>
+#home{padding-inline:22px;background:linear-gradient(#2a0a1366 0,#2a0a1300 22%,#2a0a1300 48%,#2a0a13f2 76%)}
+#home h1{margin-top:40px;text-shadow:0 3px 0 #0006}
+#home .tag{font-size:20px;line-height:1.3;max-width:17em;text-shadow:0 1px 6px #000a}
+#home .sp{flex:1;min-height:30vh}
+.meta{color:var(--soft);font-size:16px;line-height:1.4}
+.lang{position:absolute;right:16px;top:calc(var(--t) - 4px);display:flex;gap:2px;background:#2a0a13b0;border-radius:8px}
+.lang button{min-height:44px;padding:6px 13px;background:none;color:var(--soft);font-size:16px}.lang button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--go)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+</style>
+<section class="s" id="home">
+  <div class="lang" role="group" aria-label="Language"><button data-lang="en">English</button><button data-lang="es">Español</button></div>
+  <h1>Destierro</h1><p class="tag" data-t="tag"></p><div class="sp"></div>
+  <p class="meta" data-t="meta"></p>
+  <button class="go" id="bStart" data-t="start"></button>
+  <div class="row"><button id="bCheck" data-t="check"></button><button id="bReset" data-t="restart" hidden></button></div>
+</section>
+
+<style>
+#brief,#phone,#tell,#facts,#truce,#end{background:var(--bg)}
+#brief ol{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+#brief li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}
+#brief li svg{width:44px;height:44px}
+.grow{flex:1}
+.ck{display:flex;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}.ck b{font-weight:700}.ck span{text-align:right;color:var(--soft)}.ck span.ok{color:var(--ok)}.ck span.no{color:var(--no)}
+</style>
+<section class="s" id="brief" hidden>
+  <h2 data-t="howT"></h2><ol id="how"></ol><p class="meta" data-t="care"></p><div class="grow"></div>
+  <button class="go" id="bAllow" data-t="allow"></button><button class="quiet" data-go="home" data-t="back"></button>
+</section>
+<section class="s" id="phone" hidden>
+  <h2 data-t="ckT"></h2><p class="meta" data-t="ck"></p>
+  <div><div class="ck"><b data-t="ckLoc"></b><span id="kLoc">·</span></div><div class="ck"><b data-t="ckComp"></b><span id="kComp">·</span></div><div class="ck"><b data-t="ckCam"></b><span id="kCam">·</span></div></div>
+  <button class="go" id="bRun" data-t="ckRun"></button><div class="row"><button id="bBell" data-t="ckBell"></button><button id="bSentry" data-t="ckSee"></button></div>
+  <div class="grow"></div><button class="quiet" data-go="home" data-t="back"></button>
+</section>
+
+<style>
+#seek{gap:12px;background:var(--bg);transition:background .8s}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top .d{font:600 25px/1 'Grenze Gotisch',serif}
+.top .c{color:var(--soft);font-variant-numeric:tabular-nums}
+.top button{min-height:44px;padding:6px 14px;font-size:16px}
+#days{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}#days i{height:9px;border-radius:2px;background:var(--panel);position:relative}#days i.on{background:var(--go)}#days i.now{background:var(--line);box-shadow:0 0 0 2px var(--go) inset}
+#dial{width:min(100%,46vh,400px);margin:0 auto;display:block;overflow:visible}
+#far{text-align:center;line-height:1}#far b{font:600 52px/1 'Grenze Gotisch',serif;font-variant-numeric:tabular-nums}#far span{display:block;color:var(--soft);margin-top:3px}
+#riddle{font-size:19px;line-height:1.42}
+#hints{display:grid;gap:8px}#hints p{background:var(--panel);border-radius:8px;padding:11px 14px;font-size:17px;line-height:1.4}
+#gps{color:var(--soft);font-size:15px;line-height:1.35;text-align:center}
+#sure{background:var(--panel);border-radius:10px;padding:14px;display:grid;gap:12px}#sure button{background:var(--line)}
+</style>
+<section class="s" id="seek" hidden>
+  <div class="top"><span class="d" id="sDay"></span><span class="c" id="sClock"></span><button id="bAlbum" data-t="album"></button></div>
+  <div id="days" aria-hidden="true"></div>
+  <svg id="dial" viewBox="-160 -160 320 320" role="img" aria-label="Compass"></svg>
+  <div id="far"><b id="fM">···</b><span id="fH"></span></div>
+  <p id="riddle"></p><div id="hints"></div><p id="gps" role="status"></p><div class="grow"></div>
+  <div id="sure" hidden><p id="sureT"></p><div class="row"><button id="bYes" data-t="yes"></button><button id="bNo" data-t="no"></button></div></div>
+  <div class="row"><button id="bHint" data-t="hint"></button><button id="bHere" data-t="here"></button></div>
+</section>
+
+<style>
+#tell .head{margin:calc(var(--t) * -1) -20px 0;padding:calc(var(--t) + 10px) 20px 18px;background:#720e1f}
+.head p{color:#f3cfc6}.head h2{margin-top:6px}
+#story p+p{margin-top:.7em}#story{font-size:18px}
+.q{background:var(--panel);border-radius:12px;padding:16px;display:grid;gap:12px}
+.q .opts{display:grid;gap:8px}.q .opts button{background:var(--line);justify-content:flex-start;text-align:left}
+.q .opts button.yes{background:var(--ok);color:#06231e}.q .opts button.nope{opacity:.5;text-decoration:line-through}
+.q .niches{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.q .niches button{aspect-ratio:3/4;background:#d7ba8c;padding:0;border-radius:44px 44px 5px 5px;align-items:flex-end;overflow:hidden;box-shadow:inset 0 0 0 8px #c9a978,inset 0 8px 24px 8px #5f310980;color:#3a1a08;font-size:14px}
+.niches svg{width:62%}.q .niches button.yes{background:var(--ok)}.q .niches button.nope{opacity:.45}
+.say{min-height:1.5em}.say.bad{color:#ffc3b3}.say.good{color:var(--ok);font-weight:700}
+#aim{position:relative;height:74px;background:var(--bg);border-radius:8px;overflow:hidden}#aim .z{position:absolute;inset:0 calc(50% - 26px);background:#74d6c240}#aim .m{position:absolute;top:8px;bottom:8px;width:6px;margin-left:-3px;left:50%;background:var(--go);border-radius:3px}#aim .f{position:absolute;left:0;bottom:0;height:6px;background:var(--ok);width:0}
+#aim span{position:absolute;top:50%;transform:translateY(-50%);color:var(--soft);font-size:15px}#aim span:first-child{left:10px}#aim span:nth-child(2){right:10px}
+.listen{align-self:flex-start}
+</style>
+<section class="s" id="tell" hidden>
+  <div class="head"><p id="tDay"></p><h2 id="tName"></h2><p id="tSub"></p></div>
+  <div id="story"></div><button class="listen" id="bListen" data-t="listen"></button>
+  <div class="q"><h3 data-t="look"></h3><p id="qAsk"></p><div id="qBody"></div><p class="say" id="qSay" role="status"></p><button class="quiet" id="bSkipQ" data-t="skipQ"></button></div>
+  <button class="go" id="bOpen" data-t="open" hidden></button>
+</section>
+
+<style>
+#echo{padding:0;pointer-events:none;overflow:hidden;gap:0;justify-content:space-between}#echo>*{pointer-events:auto}
+#echo .cap{margin:var(--t) 14px 0;background:#2a0a13d9;border-radius:10px;padding:11px 14px;line-height:1.35;pointer-events:none}#echo .cap b{color:var(--go)}
+#yr{font:600 60px/1 'Grenze Gotisch',serif;text-align:center;text-shadow:0 2px 10px #000,0 0 3px #000;pointer-events:none;margin-top:8px}
+#echo .bar{background:linear-gradient(#2a0a1300,#2a0a13e6 34%);padding:34px 16px var(--b);display:grid;gap:12px}
+#scrub{width:100%;height:44px;accent-color:var(--go);background:none}
+.shoot{display:grid;grid-template-columns:1fr 72px 1fr;align-items:center;gap:10px}
+.shoot button{min-height:48px;font-size:16px;padding:8px 10px;background:#45131fe6}
+#bShot{width:72px;height:72px;border-radius:50%;background:#fff;border:5px solid #720e1f;box-shadow:0 0 0 3px #fff;padding:0;justify-self:center}
+#bNext.lit{background:var(--go);color:var(--goink)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none!important}#flash.go2{animation:fl .5s}@keyframes fl{0%{opacity:.95}100%{opacity:0}}
+#polar{position:fixed;left:50%;top:44%;width:min(62vw,260px);transform:translate(-50%,-50%) rotate(-4deg);background:#fff;padding:9px;border-radius:4px;box-shadow:0 12px 40px #000b;animation:pop .4s}#polar img{display:block;width:100%;max-height:52vh;object-fit:cover;border-radius:2px}@keyframes pop{0%{transform:translate(-50%,-50%) scale(.5) rotate(8deg);opacity:0}}
+</style>
+<section class="s" id="echo" hidden>
+  <div><p class="cap" id="eCap" role="status"></p><div id="yr" hidden></div></div>
+  <div class="bar"><input id="scrub" type="range" min="0" max="1" step="0.002" value="0" aria-label="Year" hidden><div id="acts" class="row"></div>
+    <label class="btn" id="bBg" hidden><span data-t="bg"></span><input id="fBg" type="file" accept="image/*" capture="environment" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+    <div class="shoot"><button id="bCentre" data-t="centre"></button><button id="bShot"></button><button id="bNext" data-t="next"></button></div></div>
+  <div id="polar" hidden><img alt=""></div><div id="flash"></div>
+</section>
+
+<style>
+#facts svg.sw{width:100%;max-height:120px;margin:6px 0}
+.fact{background:var(--panel);border-radius:10px;padding:14px 16px;display:grid;gap:5px}.fact b{color:var(--ok);font-weight:800}.fact.l b{color:#ffb39e}
+.bars{display:grid;gap:10px}.bars a{display:grid;grid-template-columns:1fr auto;gap:2px 12px;background:var(--panel);border-radius:10px;padding:13px 16px;color:var(--ink);text-decoration:none}.bars b{font-size:19px;font-weight:800}.bars i{font-style:normal;color:var(--go);font-weight:700}.bars span{grid-column:1/-1;color:var(--soft);line-height:1.35}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stats div{border-top:3px solid var(--go);padding-top:8px}.stats b{display:block;font:600 34px/1 'Grenze Gotisch',serif}.stats span{color:var(--soft);font-size:15px;line-height:1.2;display:block;margin-top:4px}
+#end{background:linear-gradient(#2a0a1300 0,#2a0a1300 44vh,#2a0a13 58vh);background-attachment:local}#end .sp{flex:none;height:46vh;pointer-events:none}
+#poster{width:100%;border-radius:8px;display:block}
+dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(94vw,560px);max-height:86vh;padding:20px;box-shadow:0 0 0 1px var(--line),0 20px 60px #000c}dialog::backdrop{background:#0009}
+#shots{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:16px 0}#shots img{width:100%;display:block;border-radius:6px}
+</style>
+<section class="s" id="facts" hidden><p id="fPiece" class="meta"></p><h2 id="fName"></h2><svg class="sw" id="fSword" viewBox="0 0 340 90" aria-hidden="true"></svg><div id="fList" style="display:grid;gap:12px"></div><div class="grow"></div><button class="go" id="bOn"></button></section>
+<section class="s" id="truce" hidden><h2 data-t="truceT"></h2><p data-t="truce"></p><div class="bars" id="trBars"></div><div class="grow"></div><button class="go" id="bRide" data-t="rideOn"></button></section>
+<section class="s" id="end" hidden><div class="sp"></div><h2 data-t="endT"></h2><p data-t="end"></p><h3 id="eRank" style="font-size:44px;color:var(--go)"></h3><div class="stats" id="eStats"></div><img id="poster" alt=""><button class="go" id="bSave" data-t="save"></button><p class="meta" id="saveSay" role="status"></p><h3 data-t="spoils"></h3><div class="bars" id="enBars"></div><button class="quiet" data-go="home" data-t="back"></button></section>
+</main>
+<dialog id="album"><h2 data-t="album"></h2><div id="shots"></div><button id="bClose" data-t="close" style="width:100%"></button></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
